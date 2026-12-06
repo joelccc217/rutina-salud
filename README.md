@@ -6,7 +6,7 @@ App web instalable en el celular (PWA) para:
 - **Salud**: proteína y calorías con botones rápidos (o desde un producto guardado), agua, peso corporal con gráfico y resumen de 7 días.
 - **Productos**: fotos (frente, etiqueta nutricional, precio), nutrición por 100 g/ml, precios por tienda y fecha, ofertas vigentes, y **comparador** (proteína por 100 kcal, proteína por sol, precio por kg, azúcar, sodio…).
 
-Stack: **Angular 22** (frontend) · **Node 24 + Express 5** (API) · **PostgreSQL** · fotos en un volumen. Un solo contenedor para la app y un servicio Postgres.
+Stack: **Angular 22 + Angular Material** (frontend) · **Node 24 + Express 5** (API) · **PostgreSQL** · fotos en un volumen. Un solo contenedor para la app y un servicio Postgres.
 
 ```
 api/        API Node (server.js, schema.sql: tablas creadas al arrancar)
@@ -25,8 +25,10 @@ Dockerfile  Build en 2 etapas: Angular → imagen Node que sirve todo en el puer
    - **Environment**:
      ```
      DATABASE_URL=<la Internal Connection URL del paso 2>
-     APP_PASSWORD=<una contraseña larga para entrar a la app>
+     APP_USER=<tu usuario, p. ej. joel>
+     APP_PASSWORD=<contraseña inicial>
      ```
+     El usuario se crea en el primer arranque. Después cambias la contraseña desde la app (ícono de cuenta → *Cambiar contraseña*); `APP_PASSWORD` ya no se usa salvo para recuperarla.
    - **Mounts → Add Volume**: name `data`, mount path `/data` (ahí se guardan las fotos).
    - **Domains**: agrega tu dominio o el que te da Easypanel, **puerto 3000**, HTTPS activado.
 4. **Deploy**. Comprueba `https://tu-dominio/api/health` → `{"ok":true}`.
@@ -48,13 +50,19 @@ Abre el dominio, entra con la contraseña y:
 ### Pasar tu historial de la versión HTML anterior
 En el HTML viejo: *Historial → Respaldo* (descarga un JSON). En la app: *Rutina → Historial → Importar*.
 
+### Seguridad y acceso
+- Usuario y contraseña (guardada con hash scrypt). Sesión de 90 días en cookie `HttpOnly`.
+- 5 intentos fallidos bloquean el acceso 15 minutos.
+- Menú de cuenta: cambiar contraseña (cierra las sesiones en otros dispositivos), cerrar sesión en todos.
+- **¿Olvidaste la contraseña?** En Easypanel → Entorno pon `APP_PASSWORD=<nueva>` y `RESET_PASSWORD=1`, implementa, entra, y luego borra `RESET_PASSWORD`.
+
 ## Respaldos
 - Base de datos: en Easypanel, servicio Postgres → *Backups* (programa uno diario).
 - Fotos: volumen `data` de la app.
 - Desde la app: *Historial → Exportar CSV / Respaldo*.
 
 ## Desarrollo local
-Con Docker: `docker compose up --build` → http://localhost:3000 (contraseña `cambia-esto`).
+Con Docker: `docker compose up --build` → http://localhost:3000 (usuario `joel`, contraseña `cambia-esto`).
 
 Sin Docker (necesitas un Postgres):
 ```

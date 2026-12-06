@@ -1,68 +1,79 @@
-<div class="page-head">
-  <div class="top-row">
-    <div class="app-title">Productos y precios</div>
-    @if (tab() === 'lista') {
-      <button class="reset-btn" [class.hl]="compareMode()" (click)="toggleCompare()">{{ compareMode() ? 'Cancelar' : 'Comparar' }}</button>
-    }
-  </div>
-  <div class="seg">
-    <button [class.on]="tab() === 'lista'" (click)="setTab('lista')">Productos ({{ products().length }})</button>
-    <button [class.on]="tab() === 'ofertas'" (click)="setTab('ofertas')">Ofertas ({{ offers().length }})</button>
-  </div>
-</div>
-
 <div class="page">
-  @if (tab() === 'lista') {
-    <input class="inp" type="search" placeholder="Buscar por nombre, marca o categoría" [ngModel]="search()" (ngModelChange)="search.set($event)">
-    <div class="grid2">
-      <select class="inp" [ngModel]="category()" (ngModelChange)="category.set($event)" aria-label="Categoría">
-        <option value="">Todas las categorías</option>
-        @for (c of categories(); track c) { <option [value]="c">{{ c }}</option> }
-      </select>
-      <select class="inp" [ngModel]="sort()" (ngModelChange)="sort.set($event)" aria-label="Ordenar">
-        <option value="nombre">Orden: nombre</option>
-        <option value="proteina">Más proteína /100 g</option>
-        <option value="precio">Más barato por kg</option>
-        <option value="protsol">Más proteína por sol</option>
-      </select>
-    </div>
-    @if (compareMode()) { <p class="muted">Toca 2 a 4 productos para compararlos.</p> }
+  <div class="row">
+    <mat-button-toggle-group class="grow" hideSingleSelectionIndicator [value]="tab()" (change)="setTab($event.value)">
+      <mat-button-toggle class="grow" value="lista">Productos ({{ products().length }})</mat-button-toggle>
+      <mat-button-toggle class="grow" value="ofertas">Ofertas ({{ offers().length }})</mat-button-toggle>
+    </mat-button-toggle-group>
+  </div>
 
-    @for (p of filtered(); track p.id) {
-      <a class="pcard" [class.sel]="selected().includes(p.id)" (click)="tap(p)" role="button">
-        @if (p.photo) { <img class="thumb" [src]="'/uploads/' + p.photo" alt="" loading="lazy"> } @else { <div class="thumb">🛒</div> }
-        <div class="pinfo">
-          <div class="pname">{{ p.name }}</div>
-          <div class="pmeta">{{ p.brand || '' }}{{ p.brand && p.category ? ' · ' : '' }}{{ p.category || '' }}</div>
-          <div class="pmeta">
-            @if (p.protein != null) { <span class="tag">{{ fmt(p.protein) }} g prot</span> }
-            @if (p.last_price?.is_offer) { <span class="tag offer">Oferta</span> }
-            @if (p.best_price; as b) { {{ soles(b.price) }}{{ b.store ? ' en ' + b.store : '' }}@if (perKg(b); as k) { · {{ soles(k) }}/{{ p.unit === 'ml' ? 'L' : 'kg' }} } }
-            @else { Sin precio }
-          </div>
-        </div>
-      </a>
-    } @empty {
-      <div class="empty">{{ products().length ? 'Nada coincide con la búsqueda.' : 'Aún no tienes productos. Toca «+ Producto» y toma una foto.' }}</div>
-    }
+  @if (tab() === 'lista') {
+    <mat-form-field class="full">
+      <mat-label>Buscar</mat-label>
+      <mat-icon matPrefix>search</mat-icon>
+      <input matInput type="search" placeholder="Nombre, marca o categoría" [ngModel]="search()" (ngModelChange)="search.set($event)">
+    </mat-form-field>
+    <div class="grid2">
+      <mat-form-field>
+        <mat-label>Categoría</mat-label>
+        <mat-select [value]="category()" (selectionChange)="category.set($event.value)">
+          <mat-option value="">Todas</mat-option>
+          @for (c of categories(); track c) { <mat-option [value]="c">{{ c }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Ordenar</mat-label>
+        <mat-select [value]="sort()" (selectionChange)="sort.set($event.value)">
+          <mat-option value="nombre">Nombre</mat-option>
+          <mat-option value="proteina">Más proteína /100 g</mat-option>
+          <mat-option value="precio">Más barato por kg</mat-option>
+          <mat-option value="protsol">Más proteína por sol</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <div class="row">
+      <button [matButton]="compareMode() ? 'filled' : 'outlined'" (click)="toggleCompare()">
+        <mat-icon>{{ compareMode() ? 'close' : 'compare_arrows' }}</mat-icon>{{ compareMode() ? 'Cancelar' : 'Comparar' }}
+      </button>
+      @if (compareMode()) { <span class="muted">Elige de 2 a 4 productos</span> }
+    </div>
+
+    <mat-list>
+      @for (p of filtered(); track p.id) {
+        <mat-list-item (click)="tap(p)" style="cursor:pointer;height:auto;padding:6px 0" lines="3">
+          @if (p.photo) { <img matListItemAvatar class="thumb" [src]="'/uploads/' + p.photo" alt="" loading="lazy"> }
+          @else { <mat-icon matListItemIcon>shopping_basket</mat-icon> }
+          <span matListItemTitle>{{ p.name }}</span>
+          <span matListItemLine>{{ p.brand || '' }}{{ p.brand && p.category ? ' · ' : '' }}{{ p.category || '' }}{{ p.protein != null ? ' · ' + fmt(p.protein) + ' g prot' : '' }}</span>
+          <span matListItemLine>
+            @if (p.last_price?.is_offer) { <b>Oferta · </b> }
+            @if (p.best_price; as b) { {{ soles(b.price) }}{{ b.store ? ' en ' + b.store : '' }}@if (perKg(b); as k) { · {{ soles(k) }}/{{ p.unit === 'ml' ? 'L' : 'kg' }} } } @else { Sin precio }
+          </span>
+          @if (compareMode()) { <mat-checkbox matListItemMeta [checked]="selected().includes(p.id)" (click)="$event.preventDefault()" /> }
+          @else { <mat-icon matListItemMeta>chevron_right</mat-icon> }
+        </mat-list-item>
+      } @empty {
+        <p class="muted">{{ products().length ? 'Nada coincide con la búsqueda.' : 'Aún no tienes productos. Toca «Producto» y toma una foto.' }}</p>
+      }
+    </mat-list>
   } @else {
-    @for (o of offers(); track o.id) {
-      <a class="pcard" [routerLink]="['/productos', o.product_id]">
-        @if (o.photo) { <img class="thumb" [src]="'/uploads/' + o.photo" alt="" loading="lazy"> } @else { <div class="thumb">🏷️</div> }
-        <div class="pinfo">
-          <div class="pname">{{ o.product }}{{ o.brand ? ' · ' + o.brand : '' }}</div>
-          <div class="pmeta"><span class="tag offer">{{ o.offer_note || 'Oferta' }}</span> {{ soles(o.price) }}{{ o.store ? ' en ' + o.store : '' }}</div>
-          <div class="pmeta">Visto {{ shortDate(o.date) }}{{ o.valid_until ? ' · hasta ' + shortDate(o.valid_until) : '' }}</div>
-        </div>
-      </a>
-    } @empty {
-      <div class="empty">No hay ofertas vigentes.<br>Al registrar un precio, marca «Es oferta».</div>
-    }
+    <mat-list>
+      @for (o of offers(); track o.id) {
+        <mat-list-item [routerLink]="['/productos', o.product_id]" style="cursor:pointer;height:auto;padding:6px 0" lines="3">
+          @if (o.photo) { <img matListItemAvatar class="thumb" [src]="'/uploads/' + o.photo" alt="" loading="lazy"> }
+          @else { <mat-icon matListItemIcon>sell</mat-icon> }
+          <span matListItemTitle>{{ o.product }}{{ o.brand ? ' · ' + o.brand : '' }}</span>
+          <span matListItemLine><b>{{ o.offer_note || 'Oferta' }}</b> · {{ soles(o.price) }}{{ o.store ? ' en ' + o.store : '' }}</span>
+          <span matListItemLine>Visto {{ shortDate(o.date) }}{{ o.valid_until ? ' · hasta ' + shortDate(o.valid_until) : '' }}</span>
+        </mat-list-item>
+      } @empty {
+        <p class="muted">No hay ofertas vigentes. Al registrar un precio, marca «Es oferta».</p>
+      }
+    </mat-list>
   }
 </div>
 
 @if (compareMode()) {
-  <button class="fab" (click)="goCompare()">Comparar ({{ selected().length }})</button>
-} @else {
-  <a class="fab" routerLink="/productos/nuevo" style="text-decoration:none;display:flex;align-items:center">+ Producto</a>
+  <button matFab extended class="fab" (click)="goCompare()"><mat-icon>compare_arrows</mat-icon>Comparar ({{ selected().length }})</button>
+} @else if (tab() === 'lista') {
+  <a matFab extended class="fab" routerLink="/productos/nuevo"><mat-icon>add_a_photo</mat-icon>Producto</a>
 }

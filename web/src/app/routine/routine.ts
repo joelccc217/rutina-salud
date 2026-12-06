@@ -1,4 +1,19 @@
-import { Component, computed, inject, signal, OnInit } from '@angular/core';
+import { Component, computed, inject, signal, OnInit, OnDestroy, TemplateRef, viewChild } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCardModule } from '@angular/material/card';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatListModule } from '@angular/material/list';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { SheetCtl, DialogCtl } from '../core/sheet';
 import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 import { ApiService } from '../core/api.service';
@@ -17,13 +32,17 @@ const URL = '/api/sets';
 
 @Component({
   selector: 'app-routine',
-  imports: [FormsModule, NgTemplateOutlet],
+  imports: [FormsModule, NgTemplateOutlet, MatButtonModule, MatButtonToggleModule, MatCardModule, MatIconModule, MatProgressBarModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatToolbarModule, MatListModule, MatDividerModule, MatChipsModule, MatDialogModule],
   templateUrl: './routine.html',
 })
-export class Routine implements OnInit {
+export class Routine implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private toast = inject(ToastService);
   readonly timer = inject(TimerService);
+  private setSheet = new SheetCtl(inject(MatBottomSheet));
+  private histDlg = new DialogCtl(inject(MatDialog));
+  private setTpl = viewChild.required<TemplateRef<unknown>>('setTpl');
+  private histTpl = viewChild.required<TemplateRef<unknown>>('histTpl');
 
   readonly days = routineData;
   readonly log = signal<LogEntry[]>(this.api.cached<LogEntry[]>(URL) || []);
@@ -51,7 +70,12 @@ export class Routine implements OnInit {
     return v >= 0 && v <= 6 ? v : todayIndex();
   }
 
+  ngOnDestroy() { document.body.classList.remove('with-timer'); }
+  openHist() { this.histOpen.set(true); this.histDlg.open(this.histTpl(), () => this.histOpen.set(false)); }
+  closeHist() { this.histDlg.close(); }
+
   async ngOnInit() {
+    document.body.classList.add('with-timer');
     await this.api.flush();
     if (this.api.pending() > 0) return; // hay cambios locales sin subir: no pisarlos
     const data = await this.api.getCached<LogEntry[]>(URL).catch(() => null);
@@ -132,8 +156,9 @@ export class Routine implements OnInit {
       reps = src && hasVal(src.reps) ? src.reps : '';
     }
     this.sheet.set({ id, n, total, item, existing: !!existing, kg: String(kg), reps: String(reps), placeholder: (String(item.sets).split('×')[1] || '').trim() });
+    this.setSheet.open(this.setTpl(), () => this.sheet.set(null));
   }
-  closeSheet() { this.sheet.set(null); }
+  closeSheet() { this.setSheet.close(); }
   step(field: 'kg' | 'reps', delta: number) {
     const s = this.sheet(); if (!s) return;
     let v = parseNum(s[field]);

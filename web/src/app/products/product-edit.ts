@@ -1,6 +1,20 @@
-import { Component, computed, inject, input, signal, OnInit } from '@angular/core';
+import { Component, computed, inject, input, signal, OnInit, TemplateRef, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatListModule } from '@angular/material/list';
+import { MatIconModule } from '@angular/material/icon';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { MatExpansionModule } from '@angular/material/expansion';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { SheetCtl } from '../core/sheet';
 import { Router } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { ToastService } from '../core/toast.service';
@@ -12,11 +26,13 @@ interface Pending { blob: Blob; kind: Kind; url: string }
 const KIND_LABEL: Record<string, string> = { frente: 'Frente', etiqueta: 'Etiqueta', precio: 'Precio', otro: 'Otro' };
 const emptyPrice = () => ({ store: localStorage.getItem('last_store') || '', price: '', qty: '', is_offer: false, offer_note: '', date: localDate(), valid_until: '' });
 
-@Component({ selector: 'app-product-edit', imports: [FormsModule, NgTemplateOutlet], templateUrl: './product-edit.html' })
+@Component({ selector: 'app-product-edit', imports: [FormsModule, NgTemplateOutlet, MatButtonModule, MatCardModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatListModule, MatIconModule, MatChipsModule, MatCheckboxModule, MatAutocompleteModule, MatExpansionModule, MatProgressBarModule], templateUrl: './product-edit.html' })
 export class ProductEdit implements OnInit {
   private api = inject(ApiService);
   private router = inject(Router);
   private toast = inject(ToastService);
+  private sheetCtl = new SheetCtl(inject(MatBottomSheet));
+  private priceTpl = viewChild.required<TemplateRef<unknown>>('priceTpl');
 
   readonly id = input<string>();               // de la ruta /productos/:id
   readonly product = signal<Product | null>(null);
@@ -121,7 +137,7 @@ export class ProductEdit implements OnInit {
   }
 
   /* ---------- Precios ---------- */
-  openPrice() { this.price.set(emptyPrice()); this.pricePhoto = null; this.pricePhotoUrl.set(null); this.priceOpen.set(true); }
+  openPrice() { this.price.set(emptyPrice()); this.pricePhoto = null; this.pricePhotoUrl.set(null); this.priceOpen.set(true); this.sheetCtl.open(this.priceTpl(), () => this.priceOpen.set(false)); }
   async pickPricePhoto(ev: Event) {
     const input = ev.target as HTMLInputElement, file = input.files?.[0]; input.value = '';
     if (!file) return;
@@ -138,7 +154,7 @@ export class ProductEdit implements OnInit {
     const p = this.price();
     if (parseNum(p.price) === null) { this.toast.say('Pon el precio'); return; }
     this.saving.set(true);
-    try { await this.postPrice(this.id()!, p, this.pricePhoto); this.priceOpen.set(false); await this.load(); this.toast.say('Precio guardado'); }
+    try { await this.postPrice(this.id()!, p, this.pricePhoto); this.sheetCtl.close(); await this.load(); this.toast.say('Precio guardado'); }
     catch (e: any) { this.toast.say('No se pudo guardar: ' + (e?.message || 'sin conexión')); }
     finally { this.saving.set(false); }
   }

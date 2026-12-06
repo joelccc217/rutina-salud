@@ -1,5 +1,14 @@
 import { Component, computed, inject, signal, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatListModule } from '@angular/material/list';
+import { MatIconModule } from '@angular/material/icon';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { ToastService } from '../core/toast.service';
@@ -8,7 +17,7 @@ import { soles, shortDate } from '../core/util';
 
 interface Offer { id: string; product_id: string; product: string; brand: string | null; unit: string; price: number; qty: number | null; offer_note: string | null; date: string; valid_until: string | null; store: string | null; photo: string | null }
 
-@Component({ selector: 'app-products', imports: [FormsModule, RouterLink], templateUrl: './products.html' })
+@Component({ selector: 'app-products', imports: [FormsModule, RouterLink, MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatListModule, MatIconModule, MatChipsModule, MatCheckboxModule], templateUrl: './products.html' })
 export class Products implements OnInit {
   private api = inject(ApiService);
   private router = inject(Router);

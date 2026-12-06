@@ -10,29 +10,46 @@ types.setTypeParser(1700, v => (v === null ? null : parseFloat(v))); // NUMERIC 
 types.setTypeParser(1082, v => v);                                   // DATE → 'YYYY-MM-DD'
 
 const PORT = +process.env.PORT || 3000;
-const PASSWORD = process.env.APP_PASSWORD || "";
+const INIT_USER = (process.env.APP_USER || "admin").trim().toLowerCase();
+const INIT_PASSWORD = process.env.APP_PASSWORD || "";
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "..", "data");
 const UPLOADS = path.join(DATA_DIR, "uploads");
 const WEB_DIR = process.env.WEB_DIR || path.join(__dirname, "..", "web", "dist", "web", "browser");
 fs.mkdirSync(UPLOADS, { recursive: true });
 
 if (!process.env.DATABASE_URL) { console.error("Falta DATABASE_URL"); process.exit(1); }
-if (!PASSWORD) console.warn("AVISO: APP_PASSWORD vacío; la app queda sin contraseña.");
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 const q = (sql, params) => pool.query(sql, params).then(r => r.rows);
 const one = async (sql, params) => (await q(sql, params))[0] || null;
 
-/* ---------- Sesión ---------- */
+/* ---------- Usuarios y sesión ---------- */
+// Contraseñas con scrypt (sal aleatoria). Sesión: cookie firmada con HMAC que incluye usuario y versión;
+// al cambiar la contraseña sube la versión y se cierran las demás sesiones.
 let SECRET = "";
 const sign = s => crypto.createHmac("sha256", SECRET).update(s).digest("hex");
-const makeToken = () => { const exp = String(Date.now() + 180 * 864e5); return `${exp}.${sign(exp)}`; };
-function validToken(tok) {
-  if (!tok) return false;
-  const [exp, sig] = String(tok).split(".");
-  if (!exp || !sig || +exp < Date.now()) return false;
-  const good = sign(exp);
-  return sig.length === good.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good));
+function hashPassword(pw) {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(String(pw), salt, 64);
+  return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`;
+}
+function checkPassword(pw, stored) {
+  const [alg, saltHex, hashHex] = String(stored || "").split("$");
+  if (alg !== "scrypt" || !saltHex || !hashHex) return false;
+  const hash = crypto.scryptSync(String(pw), Buffer.from(saltHex, "hex"), 64);
+  const good = Buffer.from(hashHex, "hex");
+  return good.length === hash.length && crypto.timingSafeEqual(good, hash);
+}
+const DUMMY_HASH = hashPassword(crypto.randomBytes(8).toString("hex"));
+const makeToken = u => { const body = `${u.id}.${u.session_version}.${Date.now() + 90 * 864e5}`; return `${body}.${sign(body)}`; };
+async function userFromToken(tok) {
+  if (!tok) return null;
+  const parts = String(tok).split(".");
+  if (parts.length !== 4) return null;
+  const [id, ver, exp, sig] = parts, good = sign(`${id}.${ver}.${exp}`);
+  if (+exp < Date.now() || sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return null;
+  const u = await one("SELECT id, username, session_version FROM users WHERE id=$1", [+id]);
+  return u && String(u.session_version) === ver ? u : null;
 }
 function getCookie(req, name) {
   for (const part of (req.headers.cookie || "").split(";")) {
@@ -41,11 +58,15 @@ function getCookie(req, name) {
   }
   return null;
 }
-const isAuthed = req => !PASSWORD || validToken(getCookie(req, "sess"));
-function requireAuth(req, res, next) { isAuthed(req) ? next() : res.status(401).json({ error: "no auth" }); }
+async function requireAuth(req, res, next) {
+  try { req.user = await userFromToken(getCookie(req, "sess")); } catch (e) { return next(e); }
+  req.user ? next() : res.status(401).json({ error: "no auth" });
+}
+const setSession = (req, res, u) =>
+  res.cookie("sess", makeToken(u), { httpOnly: true, sameSite: "strict", secure: req.secure, maxAge: 90 * 864e5, path: "/" });
 
 const fails = new Map();
-const tooMany = ip => { const f = fails.get(ip); return f && f.n >= 8 && Date.now() - f.t < 15 * 60e3; };
+const tooMany = ip => { const f = fails.get(ip); return f && f.n >= 5 && Date.now() - f.t < 15 * 60e3; };
 function addFail(ip) { const f = fails.get(ip) || { n: 0, t: 0 }; if (Date.now() - f.t > 15 * 60e3) f.n = 0; f.n++; f.t = Date.now(); fails.set(ip, f); }
 
 /* ---------- Utilidades ---------- */
@@ -63,16 +84,35 @@ app.use((req, res, next) => { res.setHeader("X-Content-Type-Options", "nosniff")
 
 app.get("/api/health", (req, res) => res.json({ ok: true }));
 
-app.post("/api/login", (req, res) => {
+app.post("/api/login", async (req, res) => {
   const ip = req.ip;
   if (tooMany(ip)) return res.status(429).json({ error: "Demasiados intentos. Espera 15 minutos." });
-  const a = Buffer.from(String(req.body?.password || "")), b = Buffer.from(PASSWORD);
-  if (PASSWORD && (a.length !== b.length || !crypto.timingSafeEqual(a, b))) { addFail(ip); return res.status(401).json({ error: "Contraseña incorrecta" }); }
-  res.cookie("sess", makeToken(), { httpOnly: true, sameSite: "lax", secure: req.secure, maxAge: 180 * 864e5, path: "/" });
-  res.json({ ok: true });
+  const username = String(req.body?.username || "").trim().toLowerCase();
+  const u = await one("SELECT * FROM users WHERE username=$1", [username]);
+  // Siempre se calcula un hash para no revelar por el tiempo si el usuario existe.
+  const ok = checkPassword(req.body?.password || "", u ? u.pass_hash : DUMMY_HASH) && !!u;
+  if (!ok) { addFail(ip); await new Promise(r => setTimeout(r, 400)); return res.status(401).json({ error: "Usuario o contraseña incorrectos" }); }
+  fails.delete(ip);
+  await q("UPDATE users SET last_login=now() WHERE id=$1", [u.id]);
+  setSession(req, res, u);
+  res.json({ username: u.username });
 });
 app.post("/api/logout", (req, res) => { res.clearCookie("sess", { path: "/" }); res.json({ ok: true }); });
-app.get("/api/me", (req, res) => (isAuthed(req) ? res.json({ ok: true }) : res.status(401).json({ error: "no auth" })));
+app.get("/api/me", requireAuth, (req, res) => res.json({ username: req.user.username }));
+app.post("/api/account/password", requireAuth, async (req, res) => {
+  const { current, next } = req.body || {};
+  const u = await one("SELECT * FROM users WHERE id=$1", [req.user.id]);
+  if (!checkPassword(current || "", u.pass_hash)) return res.status(400).json({ error: "La contraseña actual no es correcta" });
+  if (String(next || "").length < 8) return res.status(400).json({ error: "La nueva contraseña debe tener al menos 8 caracteres" });
+  const nu = await one("UPDATE users SET pass_hash=$1, session_version=session_version+1 WHERE id=$2 RETURNING *", [hashPassword(next), u.id]);
+  setSession(req, res, nu); // esta sesión sigue; las demás se cierran
+  res.json({ ok: true });
+});
+app.post("/api/account/logout-all", requireAuth, async (req, res) => {
+  await q("UPDATE users SET session_version=session_version+1 WHERE id=$1", [req.user.id]);
+  res.clearCookie("sess", { path: "/" });
+  res.json({ ok: true });
+});
 
 const api = express.Router();
 api.use(requireAuth);
@@ -286,6 +326,18 @@ app.use((err, req, res, next) => {
   await pool.query(fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8"));
   let s = await one("SELECT value FROM settings WHERE key='_secret'");
   if (!s) { await q("INSERT INTO settings (key, value) VALUES ('_secret', $1) ON CONFLICT DO NOTHING", [JSON.stringify(crypto.randomBytes(32).toString("hex"))]); s = await one("SELECT value FROM settings WHERE key='_secret'"); }
-  SECRET = s.value + "|" + PASSWORD;
+  SECRET = s.value;
+  // Primer arranque: crea el usuario con APP_USER / APP_PASSWORD. Después la contraseña se cambia desde la app.
+  const { n } = await one("SELECT count(*)::int AS n FROM users");
+  if (n === 0) {
+    if (!INIT_PASSWORD) { console.error("Define APP_PASSWORD para crear el usuario inicial."); process.exit(1); }
+    if (INIT_PASSWORD.length < 8) console.warn("AVISO: APP_PASSWORD es corta; cámbiala desde la app (Cuenta → Cambiar contraseña).");
+    await q("INSERT INTO users (username, pass_hash) VALUES ($1,$2)", [INIT_USER, hashPassword(INIT_PASSWORD)]);
+    console.log(`Usuario inicial creado: ${INIT_USER}`);
+  } else if (process.env.RESET_PASSWORD === "1" && INIT_PASSWORD.length >= 8) {
+    // Recuperación: con RESET_PASSWORD=1 se fija APP_PASSWORD para APP_USER y se cierran todas las sesiones.
+    const r = await q("UPDATE users SET pass_hash=$1, session_version=session_version+1 WHERE username=$2 RETURNING id", [hashPassword(INIT_PASSWORD), INIT_USER]);
+    console.log(r.length ? `Contraseña restablecida para ${INIT_USER}. Quita RESET_PASSWORD.` : `RESET_PASSWORD: no existe el usuario ${INIT_USER}`);
+  }
   app.listen(PORT, () => console.log(`Escuchando en :${PORT}`));
 })().catch(e => { console.error(e); process.exit(1); });

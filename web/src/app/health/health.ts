@@ -1,5 +1,17 @@
-import { Component, computed, inject, signal, OnInit } from '@angular/core';
+import { Component, computed, inject, signal, OnInit, TemplateRef, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatListModule } from '@angular/material/list';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { SheetCtl } from '../core/sheet';
 import { ApiService } from '../core/api.service';
 import { ToastService } from '../core/toast.service';
 import { localDate, addDays, pad, parseNum, uuid } from '../core/util';
@@ -21,10 +33,13 @@ const DEFAULT_PRESETS: Preset[] = [
 ];
 const CACHE = 'health';
 
-@Component({ selector: 'app-health', imports: [FormsModule], templateUrl: './health.html' })
+@Component({ selector: 'app-health', imports: [FormsModule, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatChipsModule, MatListModule, MatCheckboxModule], templateUrl: './health.html' })
 export class Health implements OnInit {
   private api = inject(ApiService);
   private toast = inject(ToastService);
+  private sheetCtl = new SheetCtl(inject(MatBottomSheet));
+  private foodTpl = viewChild.required<TemplateRef<unknown>>('foodTpl');
+  private goalsTpl = viewChild.required<TemplateRef<unknown>>('goalsTpl');
 
   readonly meals = signal<Meal[]>([]);
   readonly water = signal<Record<string, number>>({});
@@ -118,14 +133,16 @@ export class Health implements OnInit {
   openFood() {
     this.editingPreset.set(-1);
     this.food = { name: '', protein: '', kcal: '', save: false, productId: '', grams: '' };
-    this.foodOpen.set(true);
+    this.showFood();
   }
   editPreset(i: number) {
     const x = this.presets()[i];
     this.editingPreset.set(i);
     this.food = { name: x.n, protein: String(x.p), kcal: x.k ? String(x.k) : '', save: false, productId: '', grams: '' };
-    this.foodOpen.set(true);
+    this.showFood();
   }
+  private showFood() { this.foodOpen.set(true); this.sheetCtl.open(this.foodTpl(), () => this.foodOpen.set(false)); }
+  closeSheet() { this.sheetCtl.close(); }
   /** Al elegir un producto guardado, calcula proteína y calorías por los gramos. */
   fromProduct() {
     const p = this.products().find(x => x.id === this.food.productId);
@@ -146,16 +163,16 @@ export class Health implements OnInit {
       this.addMeal({ name: n, protein: p, kcal: k, grams: parseNum(this.food.grams), productId: this.food.productId || null });
       if (this.food.save) this.setPresets([...this.presets(), { n, p, k }]);
     }
-    this.foodOpen.set(false);
+    this.closeSheet();
   }
   deletePreset() {
     const ei = this.editingPreset(); if (ei < 0) return;
     this.setPresets(this.presets().filter((_, i) => i !== ei));
-    this.foodOpen.set(false);
+    this.closeSheet();
   }
   resetPresets() {
     if (!confirm('¿Volver a los botones rápidos por defecto?')) return;
-    this.setPresets(DEFAULT_PRESETS); this.goalsOpen.set(false);
+    this.setPresets(DEFAULT_PRESETS); this.closeSheet();
   }
   private setPresets(p: Preset[]) {
     this.presets.set(p); this.saveCache();
@@ -214,7 +231,7 @@ export class Health implements OnInit {
   });
 
   /* ---------- Metas ---------- */
-  openGoals() { this.goalForm = { protein: String(this.protGoal()), water: String(this.waterGoal()) }; this.goalsOpen.set(true); }
+  openGoals() { this.goalForm = { protein: String(this.protGoal()), water: String(this.waterGoal()) }; this.goalsOpen.set(true); this.sheetCtl.open(this.goalsTpl(), () => this.goalsOpen.set(false)); }
   goalHint() {
     const w = this.latestWeight();
     return w ? `Referencia general para quien entrena fuerza: 1.6–2.0 g por kg ≈ ${Math.round(w * 1.6)}–${Math.round(w * 2)} g con ${w} kg.` : 'Registra tu peso para ver una referencia según tus kg.';
@@ -224,7 +241,7 @@ export class Health implements OnInit {
     const g: Goals = { protein: p && p > 0 ? Math.round(p) : 0, water: w && w > 0 ? Math.round(w) : 0 };
     this.goals.set(g); this.saveCache();
     this.api.queue('PUT', '/api/settings/goals', { value: g });
-    this.goalsOpen.set(false);
+    this.closeSheet();
   }
   pct(a: number, b: number) { return Math.min(100, (a / b) * 100); }
   round(n: number) { return Math.round(n); }
