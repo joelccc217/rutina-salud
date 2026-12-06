@@ -1,0 +1,68 @@
+<div class="page-head">
+  <div class="top-row">
+    <div class="app-title">Productos y precios</div>
+    @if (tab() === 'lista') {
+      <button class="reset-btn" [class.hl]="compareMode()" (click)="toggleCompare()">{{ compareMode() ? 'Cancelar' : 'Comparar' }}</button>
+    }
+  </div>
+  <div class="seg">
+    <button [class.on]="tab() === 'lista'" (click)="setTab('lista')">Productos ({{ products().length }})</button>
+    <button [class.on]="tab() === 'ofertas'" (click)="setTab('ofertas')">Ofertas ({{ offers().length }})</button>
+  </div>
+</div>
+
+<div class="page">
+  @if (tab() === 'lista') {
+    <input class="inp" type="search" placeholder="Buscar por nombre, marca o categoría" [ngModel]="search()" (ngModelChange)="search.set($event)">
+    <div class="grid2">
+      <select class="inp" [ngModel]="category()" (ngModelChange)="category.set($event)" aria-label="Categoría">
+        <option value="">Todas las categorías</option>
+        @for (c of categories(); track c) { <option [value]="c">{{ c }}</option> }
+      </select>
+      <select class="inp" [ngModel]="sort()" (ngModelChange)="sort.set($event)" aria-label="Ordenar">
+        <option value="nombre">Orden: nombre</option>
+        <option value="proteina">Más proteína /100 g</option>
+        <option value="precio">Más barato por kg</option>
+        <option value="protsol">Más proteína por sol</option>
+      </select>
+    </div>
+    @if (compareMode()) { <p class="muted">Toca 2 a 4 productos para compararlos.</p> }
+
+    @for (p of filtered(); track p.id) {
+      <a class="pcard" [class.sel]="selected().includes(p.id)" (click)="tap(p)" role="button">
+        @if (p.photo) { <img class="thumb" [src]="'/uploads/' + p.photo" alt="" loading="lazy"> } @else { <div class="thumb">🛒</div> }
+        <div class="pinfo">
+          <div class="pname">{{ p.name }}</div>
+          <div class="pmeta">{{ p.brand || '' }}{{ p.brand && p.category ? ' · ' : '' }}{{ p.category || '' }}</div>
+          <div class="pmeta">
+            @if (p.protein != null) { <span class="tag">{{ fmt(p.protein) }} g prot</span> }
+            @if (p.last_price?.is_offer) { <span class="tag offer">Oferta</span> }
+            @if (p.best_price; as b) { {{ soles(b.price) }}{{ b.store ? ' en ' + b.store : '' }}@if (perKg(b); as k) { · {{ soles(k) }}/{{ p.unit === 'ml' ? 'L' : 'kg' }} } }
+            @else { Sin precio }
+          </div>
+        </div>
+      </a>
+    } @empty {
+      <div class="empty">{{ products().length ? 'Nada coincide con la búsqueda.' : 'Aún no tienes productos. Toca «+ Producto» y toma una foto.' }}</div>
+    }
+  } @else {
+    @for (o of offers(); track o.id) {
+      <a class="pcard" [routerLink]="['/productos', o.product_id]">
+        @if (o.photo) { <img class="thumb" [src]="'/uploads/' + o.photo" alt="" loading="lazy"> } @else { <div class="thumb">🏷️</div> }
+        <div class="pinfo">
+          <div class="pname">{{ o.product }}{{ o.brand ? ' · ' + o.brand : '' }}</div>
+          <div class="pmeta"><span class="tag offer">{{ o.offer_note || 'Oferta' }}</span> {{ soles(o.price) }}{{ o.store ? ' en ' + o.store : '' }}</div>
+          <div class="pmeta">Visto {{ shortDate(o.date) }}{{ o.valid_until ? ' · hasta ' + shortDate(o.valid_until) : '' }}</div>
+        </div>
+      </a>
+    } @empty {
+      <div class="empty">No hay ofertas vigentes.<br>Al registrar un precio, marca «Es oferta».</div>
+    }
+  }
+</div>
+
+@if (compareMode()) {
+  <button class="fab" (click)="goCompare()">Comparar ({{ selected().length }})</button>
+} @else {
+  <a class="fab" routerLink="/productos/nuevo" style="text-decoration:none;display:flex;align-items:center">+ Producto</a>
+}

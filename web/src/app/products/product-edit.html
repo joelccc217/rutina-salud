@@ -1,0 +1,139 @@
+<div class="page-head">
+  <div class="top-row">
+    <button class="reset-btn" (click)="back()">← Productos</button>
+    <div class="app-title">{{ isNew() ? 'Nuevo producto' : 'Producto' }}</div>
+    @if (!isNew()) { <button class="reset-btn" style="color:var(--danger)" (click)="remove()">Eliminar</button> } @else { <span style="width:60px"></span> }
+  </div>
+</div>
+
+<div class="page">
+  <section class="panel">
+    <h2>Fotos</h2>
+    <div class="photos">
+      @for (ph of product()?.photos || []; track ph.id) {
+        <div class="photo">
+          <img [src]="'/uploads/' + ph.file" alt="" (click)="viewer.set('/uploads/' + ph.file)">
+          <span>{{ kindLabel[ph.kind] }}</span>
+          <button class="x" (click)="removePhoto(ph.id)" aria-label="Eliminar foto">✕</button>
+        </div>
+      }
+      @for (ph of pending(); track ph.url) {
+        <div class="photo">
+          <img [src]="ph.url" alt="" (click)="viewer.set(ph.url)">
+          <span>{{ kindLabel[ph.kind] }}</span>
+          <button class="x" (click)="removePending($index)" aria-label="Quitar foto">✕</button>
+        </div>
+      }
+      <label class="ph-add"><b>📷</b>Frente<input type="file" accept="image/*" hidden (change)="pick($event, 'frente')"></label>
+      <label class="ph-add"><b>📋</b>Etiqueta<input type="file" accept="image/*" hidden (change)="pick($event, 'etiqueta')"></label>
+      <label class="ph-add"><b>🏷️</b>Precio<input type="file" accept="image/*" hidden (change)="pick($event, 'precio')"></label>
+    </div>
+    <p class="muted" style="margin-top:6px">Toma la foto de la tabla nutricional y copia los valores por 100 g abajo.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Datos</h2>
+    <div class="field"><label>Nombre *</label><input class="inp" [ngModel]="form()['name']" (ngModelChange)="set('name', $event)" placeholder="Ej. Yogur griego natural"></div>
+    <div class="grid2">
+      <div class="field"><label>Marca</label><input class="inp" [ngModel]="form()['brand']" (ngModelChange)="set('brand', $event)"></div>
+      <div class="field"><label>Categoría</label>
+        <input class="inp" list="cats" [ngModel]="form()['category']" (ngModelChange)="set('category', $event)" placeholder="Lácteos, carnes…">
+        <datalist id="cats">@for (c of categories(); track c) { <option [value]="c"></option> }</datalist>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Se mide en</label>
+        <select class="inp" [ngModel]="form()['unit']" (ngModelChange)="set('unit', $event)"><option value="g">gramos (sólido)</option><option value="ml">ml (líquido)</option></select>
+      </div>
+      <div class="field"><label>Tu porción ({{ form()['unit'] }})</label><input class="inp" inputmode="decimal" [ngModel]="form()['serving_g']" (ngModelChange)="set('serving_g', $event)" placeholder="Ej. 170"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Nutrición por 100 {{ form()['unit'] }} <button class="t-chip" (click)="showNutri.set(!showNutri())">{{ showNutri() ? 'Ocultar' : 'Mostrar' }}</button></h2>
+    @if (showNutri()) {
+      <div class="grid2">
+        @for (f of fields; track f.key) {
+          <div class="field"><label>{{ f.label }} ({{ f.unit }})</label><input class="inp" inputmode="decimal" [ngModel]="form()[f.key]" (ngModelChange)="set(f.key, $event)"></div>
+        }
+      </div>
+    }
+    <div class="grid2">
+      <div class="field"><label>Tu nota (1 a 5)</label>
+        <select class="inp" [ngModel]="form()['rating']" (ngModelChange)="set('rating', $event)">
+          <option value="">—</option>@for (r of [1,2,3,4,5]; track r) { <option [value]="r">{{ '★'.repeat(r) }}</option> }
+        </select>
+      </div>
+    </div>
+    <div class="field"><label>Notas</label><textarea class="inp" [ngModel]="form()['notes']" (ngModelChange)="set('notes', $event)" placeholder="Sabor, si te cae bien, dónde lo encuentras…"></textarea></div>
+  </section>
+
+  @if (isNew()) {
+    <section class="panel">
+      <h2>Precio (opcional)</h2>
+      <ng-container *ngTemplateOutlet="priceFields; context: { $implicit: firstPrice(), w: 'first' }" />
+    </section>
+  } @else {
+    @if (metrics().length) {
+      <section class="panel">
+        <h2>Valor nutricional y precio</h2>
+        <div class="stats">@for (m of metrics(); track m.s) { <div class="stat"><b>{{ m.b }}</b><span>{{ m.s }}</span></div> }</div>
+      </section>
+    }
+    <section class="panel">
+      <h2>Precios y ofertas <button class="t-chip" (click)="openPrice()">+ Precio</button></h2>
+      <div class="list">
+        @for (pr of product()?.prices || []; track pr.id) {
+          <div class="row">
+            @if (pr.photo) { <img [src]="'/uploads/' + pr.photo" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover" (click)="viewer.set('/uploads/' + pr.photo)"> }
+            <div class="n">
+              <b>{{ soles(pr.price) }}</b>{{ pr.qty ? ' · ' + pr.qty + ' ' + form()['unit'] : '' }}
+              @if (pr.is_offer) { <span class="tag offer">{{ pr.offer_note || 'Oferta' }}</span> }
+              <div class="pmeta">{{ pr.store || 'Sin tienda' }} · {{ shortDate(pr.date) }}@if (perKg(pr); as k) { · {{ soles(k) }}/{{ form()['unit'] === 'ml' ? 'L' : 'kg' }} }</div>
+            </div>
+            <button class="x" (click)="removePrice(pr.id)" aria-label="Eliminar precio">✕</button>
+          </div>
+        } @empty { <div class="muted">Aún no registras precios.</div> }
+      </div>
+    </section>
+  }
+
+  <button class="btn-primary" style="height:52px" [disabled]="saving()" (click)="save()">{{ saving() ? 'Guardando…' : isNew() ? 'Guardar producto' : 'Guardar cambios' }}</button>
+</div>
+
+<ng-template #priceFields let-p let-w="w">
+  <div class="field"><label>Tienda</label>
+    <input class="inp" list="stores" [ngModel]="p.store" (ngModelChange)="upd(w, 'store', $event)" placeholder="Ej. Plaza Vea, Tottus, mercado">
+    <datalist id="stores">@for (s of stores(); track s) { <option [value]="s"></option> }</datalist>
+  </div>
+  <div class="grid2">
+    <div class="field"><label>Precio (S/)</label><input class="inp" inputmode="decimal" [ngModel]="p.price" (ngModelChange)="upd(w, 'price', $event)"></div>
+    <div class="field"><label>Contenido ({{ form()['unit'] }})</label><input class="inp" inputmode="decimal" [ngModel]="p.qty" (ngModelChange)="upd(w, 'qty', $event)" placeholder="Ej. 1000"></div>
+  </div>
+  <div class="grid2">
+    <div class="field"><label>Fecha</label><input class="inp" type="date" [ngModel]="p.date" (ngModelChange)="upd(w, 'date', $event)"></div>
+    <div class="field" style="display:flex;align-items:flex-end"><label class="check-line" style="height:46px"><input type="checkbox" [checked]="p.is_offer" (change)="upd(w, 'is_offer', $any($event.target).checked)"> Es oferta</label></div>
+  </div>
+  @if (p.is_offer) {
+    <div class="grid2">
+      <div class="field"><label>Detalle</label><input class="inp" [ngModel]="p.offer_note" (ngModelChange)="upd(w, 'offer_note', $event)" placeholder="2x1, -30%…"></div>
+      <div class="field"><label>Válida hasta</label><input class="inp" type="date" [ngModel]="p.valid_until" (ngModelChange)="upd(w, 'valid_until', $event)"></div>
+    </div>
+  }
+</ng-template>
+
+@if (priceOpen()) {
+  <div class="sheet-backdrop open" (click)="$event.target === $event.currentTarget ? priceOpen.set(false) : null">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-title" style="margin-bottom:12px">Nuevo precio</div>
+      <ng-container *ngTemplateOutlet="priceFields; context: { $implicit: price(), w: 'price' }" />
+      <div class="btn-row" style="margin:0 0 4px">
+        <label class="btn-soft" style="display:flex;align-items:center;justify-content:center;gap:6px">📷 {{ pricePhotoUrl() ? 'Cambiar foto' : 'Foto del precio' }}<input type="file" accept="image/*" hidden (change)="pickPricePhoto($event)"></label>
+        @if (pricePhotoUrl(); as u) { <img [src]="u" alt="" style="flex:0 0 46px;width:46px;height:46px;border-radius:10px;object-fit:cover"> }
+      </div>
+      <div class="sheet-actions"><button class="btn-primary" [disabled]="saving()" (click)="savePrice()">{{ saving() ? 'Guardando…' : 'Guardar precio' }}</button></div>
+    </div>
+  </div>
+}
+
+@if (viewer(); as v) { <div class="viewer" (click)="viewer.set(null)"><img [src]="v" alt=""></div> }

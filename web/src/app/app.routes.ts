@@ -1,0 +1,19 @@
+import { Routes } from '@angular/router';
+import { authGuard } from './core/auth.guard';
+
+export const routes: Routes = [
+  { path: 'login', loadComponent: () => import('./login/login').then(m => m.Login) },
+  {
+    path: '',
+    canActivate: [authGuard],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'rutina' },
+      { path: 'rutina', loadComponent: () => import('./routine/routine').then(m => m.Routine) },
+      { path: 'salud', loadComponent: () => import('./health/health').then(m => m.Health) },
+      { path: 'productos', loadComponent: () => import('./products/products').then(m => m.Products) },
+      { path: 'productos/:id', loadComponent: () => import('./products/product-edit').then(m => m.ProductEdit) },
+      { path: 'comparar', loadComponent: () => import('./products/compare').then(m => m.Compare) },
+    ],
+  },
+  { path: '**', redirectTo: 'rutina' },
+];

@@ -1,0 +1,20 @@
+# Para probar en tu PC: docker compose up --build  →  http://localhost:3000
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rutina
+      POSTGRES_PASSWORD: rutina
+      POSTGRES_DB: rutina
+    volumes: [db:/var/lib/postgresql/data]
+  app:
+    build: .
+    depends_on: [db]
+    ports: ["3000:3000"]
+    environment:
+      DATABASE_URL: postgres://rutina:rutina@db:5432/rutina
+      APP_PASSWORD: cambia-esto
+    volumes: [data:/data]
+volumes:
+  db:
+  data:

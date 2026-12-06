@@ -1,0 +1,58 @@
+# Rutina L5-S1 · Salud · Productos
+
+App web instalable en el celular (PWA) para:
+
+- **Rutina**: 7 días, registro de kg/reps por serie, historial, temporizador de descanso a pantalla completa, export CSV/JSON. Funciona **sin señal** en el gimnasio y sube los cambios al volver la conexión.
+- **Salud**: proteína y calorías con botones rápidos (o desde un producto guardado), agua, peso corporal con gráfico y resumen de 7 días.
+- **Productos**: fotos (frente, etiqueta nutricional, precio), nutrición por 100 g/ml, precios por tienda y fecha, ofertas vigentes, y **comparador** (proteína por 100 kcal, proteína por sol, precio por kg, azúcar, sodio…).
+
+Stack: **Angular 22** (frontend) · **Node 24 + Express 5** (API) · **PostgreSQL** · fotos en un volumen. Un solo contenedor para la app y un servicio Postgres.
+
+```
+api/        API Node (server.js, schema.sql: tablas creadas al arrancar)
+web/        Frontend Angular (PWA)
+Dockerfile  Build en 2 etapas: Angular → imagen Node que sirve todo en el puerto 3000
+```
+
+## Desplegar en Easypanel
+
+1. **Proyecto**: crea uno (p. ej. `salud`) o usa uno existente.
+2. **Base de datos**: *+ Service → Postgres*. Nombre `db`. Al crearse, copia la **Internal Connection URL** (algo como `postgres://postgres:CLAVE@salud_db:5432/salud`).
+3. **App**: *+ Service → App*, nombre `app`.
+   - **Source → GitHub**: owner `joelccc217`, repo `rutina-salud`, branch `main`, build path `/`.
+     (Si no aparece, en *Settings → GitHub* de Easypanel agrega un token de GitHub con acceso al repo.)
+   - **Build → Dockerfile** (archivo `Dockerfile`).
+   - **Environment**:
+     ```
+     DATABASE_URL=<la Internal Connection URL del paso 2>
+     APP_PASSWORD=<una contraseña larga para entrar a la app>
+     ```
+   - **Mounts → Add Volume**: name `data`, mount path `/data` (ahí se guardan las fotos).
+   - **Domains**: agrega tu dominio o el que te da Easypanel, **puerto 3000**, HTTPS activado.
+4. **Deploy**. Comprueba `https://tu-dominio/api/health` → `{"ok":true}`.
+
+Para actualizar: cada push a `main` → botón **Deploy** (o activa *Auto Deploy*).
+
+### Instalar en el celular
+Abre el dominio, entra con la contraseña y:
+- **Android (Chrome)**: menú ⋮ → *Instalar app*.
+- **iPhone (Safari)**: Compartir → *Agregar a inicio*.
+
+### Pasar tu historial de la versión HTML anterior
+En el HTML viejo: *Historial → Respaldo* (descarga un JSON). En la app: *Rutina → Historial → Importar*.
+
+## Respaldos
+- Base de datos: en Easypanel, servicio Postgres → *Backups* (programa uno diario).
+- Fotos: volumen `data` de la app.
+- Desde la app: *Historial → Exportar CSV / Respaldo*.
+
+## Desarrollo local
+Con Docker: `docker compose up --build` → http://localhost:3000 (contraseña `cambia-esto`).
+
+Sin Docker (necesitas un Postgres):
+```
+cd api && npm install && DATABASE_URL=postgres://... APP_PASSWORD=prueba node server.js
+cd web && npm install && npx ng serve     # http://localhost:4200 (proxy a la API en :3000)
+```
+
+Las cifras de nutrición son aproximadas y orientativas; no sustituyen la indicación de un profesional de salud.

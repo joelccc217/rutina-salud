@@ -1,0 +1,32 @@
+<div class="page-head">
+  <div class="top-row">
+    <a class="reset-btn" routerLink="/productos" style="text-decoration:none">← Productos</a>
+    <div class="app-title">Comparar</div>
+    <span style="width:60px"></span>
+  </div>
+</div>
+<div class="page">
+  @if (verdict()) { <div class="hist-summary">{{ verdict() }}</div> }
+  <section class="panel" style="overflow-x:auto">
+    <table class="ctable">
+      <thead>
+        <tr>
+          <th></th>
+          @for (p of products(); track p.id) {
+            <th>
+              @if (p.photo) { <img [src]="'/uploads/' + p.photo" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;display:block;margin-left:auto;margin-bottom:4px"> }
+              <a [routerLink]="['/productos', p.id]" style="text-decoration:none">{{ p.name }}</a>
+              @if (p.brand) { <div class="muted" style="font-weight:500">{{ p.brand }}</div> }
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of rows(); track r.label) {
+          <tr><td>{{ r.label }}</td>@for (c of r.cells; track $index) { <td [class.best]="c.best">{{ c.text }}</td> }</tr>
+        }
+      </tbody>
+    </table>
+  </section>
+  <p class="muted">En verde, el mejor valor de cada fila (más proteína y fibra; menos azúcar, grasa saturada, sodio y precio). Las calorías y la grasa total dependen de tu objetivo, por eso no se marcan. Los datos son los que registraste de la etiqueta.</p>
+</div>

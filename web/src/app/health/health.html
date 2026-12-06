@@ -1,0 +1,126 @@
+<div class="page-head">
+  <div class="top-row"><div class="app-title">Salud y alimentación</div></div>
+  <div class="date-nav">
+    <button (click)="moveDay(-1)" aria-label="Día anterior">‹</button>
+    <div class="date-label">{{ dateLabel() }}</div>
+    <button (click)="moveDay(1)" [disabled]="day() >= today" aria-label="Día siguiente">›</button>
+  </div>
+</div>
+
+<div class="page">
+  <section class="panel">
+    <h2>Proteína <span>meta {{ protGoal() }} g</span></h2>
+    <div class="big">{{ round(protein()) }} g</div>
+    <div class="bar"><div [style.width.%]="pct(protein(), protGoal())"></div></div>
+    <div class="muted">{{ kcal() ? '≈ ' + round(kcal()) + ' kcal registradas' : 'Toca un botón para registrar lo que comiste.' }}</div>
+    <div class="chips">
+      @for (x of presets(); track $index) {
+        <button class="chip" [class.sel]="editMode()" (click)="tapPreset($index)">{{ x.n }}<small>{{ x.p }} g prot{{ x.k ? ' · ' + x.k + ' kcal' : '' }}</small></button>
+      }
+      @if (editMode()) {
+        <button class="chip add" (click)="editMode.set(false)">✓ Listo</button>
+      } @else {
+        <button class="chip add" (click)="openFood()">+ Otra</button>
+        <button class="chip add" (click)="editMode.set(true)" aria-label="Editar botones">✎</button>
+      }
+    </div>
+    @if (dayMeals().length) {
+      <div class="list" style="margin-top:10px">
+        @for (m of dayMeals(); track m.id) {
+          <div class="row"><div class="n">{{ m.name }}</div><div class="v">{{ time(m.t) }} · {{ m.protein }} g</div><button class="x" (click)="removeMeal(m)" aria-label="Quitar">✕</button></div>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="panel">
+    <h2>Agua <span>meta {{ waterGoal() }} ml</span></h2>
+    <div class="big">{{ dayWater() }} ml</div>
+    <div class="bar water"><div [style.width.%]="pct(dayWater(), waterGoal())"></div></div>
+    <div class="btn-row">
+      <button class="btn-soft" (click)="addWater(250)">+250 ml</button>
+      <button class="btn-soft" (click)="addWater(500)">+ 500</button>
+      <button class="btn-soft" (click)="addWater(-250)" aria-label="Quitar 250 ml">−250</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Peso corporal <span>{{ weightMeta() }}</span></h2>
+    <div class="btn-row">
+      <input class="inp" style="flex:2" type="text" inputmode="decimal" placeholder="kg en ayunas" [ngModel]="weightInput()" (ngModelChange)="weightInput.set($event)" (keydown.enter)="saveWeight()">
+      <button class="btn-primary" (click)="saveWeight()">Guardar</button>
+    </div>
+    <svg class="chart" viewBox="0 0 300 120" preserveAspectRatio="none" aria-label="Gráfico de peso">
+      @if (chart(); as c) {
+        <polyline [attr.points]="c.line" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" />
+        @for (p of c.pts; track $index) { <circle [attr.cx]="p.x" [attr.cy]="p.y" r="2.5" fill="var(--accent)" /> }
+        <text x="4" y="11" font-size="9" fill="currentColor" opacity=".55">{{ c.mx }}</text>
+        <text x="4" y="118" font-size="9" fill="currentColor" opacity=".55">{{ c.mn }}</text>
+      } @else {
+        <text x="150" y="64" text-anchor="middle" font-size="11" fill="currentColor" opacity=".5">Registra al menos 2 días para ver la tendencia</text>
+      }
+    </svg>
+  </section>
+
+  <section class="panel">
+    <h2>Últimos 7 días</h2>
+    <div class="stats">
+      @for (s of stats(); track $index) { <div class="stat"><b>{{ s.b }}</b><span>{{ s.s }}</span></div> }
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Metas y consejos <button class="t-chip" (click)="openGoals()">Editar metas</button></h2>
+    <ul class="tips">
+      <li>Entrenas de 6 a 7 am: si puedes, algo ligero antes (fruta o yogur) y una comida con proteína después.</li>
+      <li>Reparte la proteína en 3 o 4 comidas en vez de concentrarla en una.</li>
+      <li>Toma agua desde que te levantas; llega al gimnasio ya hidratado.</li>
+      <li>Pesarte a la misma hora (en ayunas) hace la tendencia más fiable.</li>
+    </ul>
+    <p class="muted" style="margin-top:8px">Valores aproximados y orientativos. No sustituyen la indicación de un médico o nutricionista.</p>
+  </section>
+</div>
+
+@if (foodOpen()) {
+  <div class="sheet-backdrop open" (click)="$event.target === $event.currentTarget ? foodOpen.set(false) : null">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-title" style="margin-bottom:12px">{{ editingPreset() >= 0 ? 'Editar botón rápido' : 'Agregar comida' }}</div>
+      @if (editingPreset() < 0 && products().length) {
+        <div class="grid2">
+          <div class="field"><label>Desde un producto guardado</label>
+            <select class="inp" [(ngModel)]="food.productId" (ngModelChange)="food.grams=''; fromProduct()">
+              <option value="">— ninguno —</option>
+              @for (p of products(); track p.id) { <option [value]="p.id">{{ p.name }}{{ p.brand ? ' · ' + p.brand : '' }}</option> }
+            </select>
+          </div>
+          <div class="field"><label>Cantidad (g/ml)</label><input class="inp" inputmode="decimal" [(ngModel)]="food.grams" (ngModelChange)="fromProduct()" [disabled]="!food.productId"></div>
+        </div>
+      }
+      <div class="field"><label>Nombre</label><input class="inp" [(ngModel)]="food.name" placeholder="Ej. Pollo sancochado 150 g"></div>
+      <div class="grid2">
+        <div class="field"><label>Proteína (g)</label><input class="inp" inputmode="decimal" [(ngModel)]="food.protein" placeholder="0"></div>
+        <div class="field"><label>Calorías (opcional)</label><input class="inp" inputmode="numeric" [(ngModel)]="food.kcal" placeholder="0"></div>
+      </div>
+      @if (editingPreset() < 0) { <label class="check-line"><input type="checkbox" [(ngModel)]="food.save"> Guardar como botón rápido</label> }
+      <div class="sheet-actions">
+        @if (editingPreset() >= 0) { <button class="btn-danger" (click)="deletePreset()">Quitar botón</button> }
+        <button class="btn-primary" (click)="saveFood()">{{ editingPreset() >= 0 ? 'Guardar' : 'Agregar' }}</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (goalsOpen()) {
+  <div class="sheet-backdrop open" (click)="$event.target === $event.currentTarget ? goalsOpen.set(false) : null">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-title" style="margin-bottom:12px">Metas diarias</div>
+      <div class="field"><label>Proteína (g/día)</label><input class="inp" inputmode="numeric" [(ngModel)]="goalForm.protein"></div>
+      <p class="muted" style="margin:-4px 0 10px">{{ goalHint() }}</p>
+      <div class="field"><label>Agua (ml/día)</label><input class="inp" inputmode="numeric" [(ngModel)]="goalForm.water"></div>
+      <div class="sheet-actions">
+        <button class="btn-ghost" (click)="resetPresets()">Restaurar botones</button>
+        <button class="btn-primary" (click)="saveGoals()">Guardar</button>
+      </div>
+    </div>
+  </div>
+}
