@@ -96,3 +96,13 @@ CREATE TABLE IF NOT EXISTS body_weight (
   date DATE PRIMARY KEY,
   kg   NUMERIC NOT NULL
 );
+
+-- Usuarios (uno: el dueño). Contraseña con scrypt.
+CREATE TABLE IF NOT EXISTS users (
+  id              SERIAL PRIMARY KEY,
+  username        TEXT NOT NULL UNIQUE,
+  pass_hash       TEXT NOT NULL,
+  session_version INT NOT NULL DEFAULT 1,
+  last_login      TIMESTAMPTZ,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);

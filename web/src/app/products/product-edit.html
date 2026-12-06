@@ -1,139 +1,157 @@
-<div class="page-head">
-  <div class="top-row">
-    <button class="reset-btn" (click)="back()">← Productos</button>
-    <div class="app-title">{{ isNew() ? 'Nuevo producto' : 'Producto' }}</div>
-    @if (!isNew()) { <button class="reset-btn" style="color:var(--danger)" (click)="remove()">Eliminar</button> } @else { <span style="width:60px"></span> }
-  </div>
-</div>
-
+@if (saving()) { <mat-progress-bar mode="indeterminate" class="sticky" /> }
 <div class="page">
-  <section class="panel">
-    <h2>Fotos</h2>
-    <div class="photos">
-      @for (ph of product()?.photos || []; track ph.id) {
-        <div class="photo">
-          <img [src]="'/uploads/' + ph.file" alt="" (click)="viewer.set('/uploads/' + ph.file)">
-          <span>{{ kindLabel[ph.kind] }}</span>
-          <button class="x" (click)="removePhoto(ph.id)" aria-label="Eliminar foto">✕</button>
-        </div>
-      }
-      @for (ph of pending(); track ph.url) {
-        <div class="photo">
-          <img [src]="ph.url" alt="" (click)="viewer.set(ph.url)">
-          <span>{{ kindLabel[ph.kind] }}</span>
-          <button class="x" (click)="removePending($index)" aria-label="Quitar foto">✕</button>
-        </div>
-      }
-      <label class="ph-add"><b>📷</b>Frente<input type="file" accept="image/*" hidden (change)="pick($event, 'frente')"></label>
-      <label class="ph-add"><b>📋</b>Etiqueta<input type="file" accept="image/*" hidden (change)="pick($event, 'etiqueta')"></label>
-      <label class="ph-add"><b>🏷️</b>Precio<input type="file" accept="image/*" hidden (change)="pick($event, 'precio')"></label>
-    </div>
-    <p class="muted" style="margin-top:6px">Toma la foto de la tabla nutricional y copia los valores por 100 g abajo.</p>
-  </section>
+  <div class="row">
+    <button matButton (click)="back()"><mat-icon>arrow_back</mat-icon>Productos</button>
+    <span class="spacer"></span>
+    @if (!isNew()) { <button matButton (click)="remove()"><mat-icon>delete</mat-icon><span class="warn">Eliminar</span></button> }
+  </div>
+  <h1 class="title-l">{{ isNew() ? 'Nuevo producto' : form()['name'] }}</h1>
 
-  <section class="panel">
-    <h2>Datos</h2>
-    <div class="field"><label>Nombre *</label><input class="inp" [ngModel]="form()['name']" (ngModelChange)="set('name', $event)" placeholder="Ej. Yogur griego natural"></div>
-    <div class="grid2">
-      <div class="field"><label>Marca</label><input class="inp" [ngModel]="form()['brand']" (ngModelChange)="set('brand', $event)"></div>
-      <div class="field"><label>Categoría</label>
-        <input class="inp" list="cats" [ngModel]="form()['category']" (ngModelChange)="set('category', $event)" placeholder="Lácteos, carnes…">
-        <datalist id="cats">@for (c of categories(); track c) { <option [value]="c"></option> }</datalist>
-      </div>
-    </div>
-    <div class="grid2">
-      <div class="field"><label>Se mide en</label>
-        <select class="inp" [ngModel]="form()['unit']" (ngModelChange)="set('unit', $event)"><option value="g">gramos (sólido)</option><option value="ml">ml (líquido)</option></select>
-      </div>
-      <div class="field"><label>Tu porción ({{ form()['unit'] }})</label><input class="inp" inputmode="decimal" [ngModel]="form()['serving_g']" (ngModelChange)="set('serving_g', $event)" placeholder="Ej. 170"></div>
-    </div>
-  </section>
-
-  <section class="panel">
-    <h2>Nutrición por 100 {{ form()['unit'] }} <button class="t-chip" (click)="showNutri.set(!showNutri())">{{ showNutri() ? 'Ocultar' : 'Mostrar' }}</button></h2>
-    @if (showNutri()) {
-      <div class="grid2">
-        @for (f of fields; track f.key) {
-          <div class="field"><label>{{ f.label }} ({{ f.unit }})</label><input class="inp" inputmode="decimal" [ngModel]="form()[f.key]" (ngModelChange)="set(f.key, $event)"></div>
+  <mat-card appearance="outlined">
+    <mat-card-header><mat-icon mat-card-avatar>photo_camera</mat-icon><mat-card-title>Fotos</mat-card-title>
+      <mat-card-subtitle>Frente, tabla nutricional y precio</mat-card-subtitle></mat-card-header>
+    <mat-card-content>
+      <div class="photos" style="margin-top:8px">
+        @for (ph of product()?.photos || []; track ph.id) {
+          <div class="photo">
+            <img [src]="'/uploads/' + ph.file" alt="" (click)="viewer.set('/uploads/' + ph.file)">
+            <mat-chip class="kind" disableRipple>{{ kindLabel[ph.kind] }}</mat-chip>
+            <button matIconButton (click)="removePhoto(ph.id)" aria-label="Eliminar foto"><mat-icon>cancel</mat-icon></button>
+          </div>
+        }
+        @for (ph of pending(); track ph.url) {
+          <div class="photo">
+            <img [src]="ph.url" alt="" (click)="viewer.set(ph.url)">
+            <mat-chip class="kind" disableRipple>{{ kindLabel[ph.kind] }}</mat-chip>
+            <button matIconButton (click)="removePending($index)" aria-label="Quitar foto"><mat-icon>cancel</mat-icon></button>
+          </div>
         }
       </div>
-    }
-    <div class="grid2">
-      <div class="field"><label>Tu nota (1 a 5)</label>
-        <select class="inp" [ngModel]="form()['rating']" (ngModelChange)="set('rating', $event)">
-          <option value="">—</option>@for (r of [1,2,3,4,5]; track r) { <option [value]="r">{{ '★'.repeat(r) }}</option> }
-        </select>
+    </mat-card-content>
+    <mat-card-actions>
+      <button matButton="tonal" (click)="f1.click()"><mat-icon>photo_camera</mat-icon>Frente</button>
+      <button matButton="tonal" (click)="f2.click()"><mat-icon>receipt_long</mat-icon>Etiqueta</button>
+      <button matButton="tonal" (click)="f3.click()"><mat-icon>sell</mat-icon>Precio</button>
+      <input #f1 type="file" accept="image/*" hidden (change)="pick($event, 'frente')">
+      <input #f2 type="file" accept="image/*" hidden (change)="pick($event, 'etiqueta')">
+      <input #f3 type="file" accept="image/*" hidden (change)="pick($event, 'precio')">
+    </mat-card-actions>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header><mat-icon mat-card-avatar>inventory_2</mat-icon><mat-card-title>Datos</mat-card-title></mat-card-header>
+    <mat-card-content style="padding-top:12px">
+      <mat-form-field class="full"><mat-label>Nombre</mat-label><input matInput required [ngModel]="form()['name']" (ngModelChange)="set('name', $event)" placeholder="Ej. Yogur griego natural"></mat-form-field>
+      <div class="grid2" style="margin-top:8px">
+        <mat-form-field><mat-label>Marca</mat-label><input matInput [ngModel]="form()['brand']" (ngModelChange)="set('brand', $event)"></mat-form-field>
+        <mat-form-field><mat-label>Categoría</mat-label>
+          <input matInput [matAutocomplete]="cats" [ngModel]="form()['category']" (ngModelChange)="set('category', $event)" placeholder="Lácteos, carnes…">
+          <mat-autocomplete #cats="matAutocomplete">@for (c of categories(); track c) { <mat-option [value]="c">{{ c }}</mat-option> }</mat-autocomplete>
+        </mat-form-field>
       </div>
-    </div>
-    <div class="field"><label>Notas</label><textarea class="inp" [ngModel]="form()['notes']" (ngModelChange)="set('notes', $event)" placeholder="Sabor, si te cae bien, dónde lo encuentras…"></textarea></div>
-  </section>
+      <div class="grid2" style="margin-top:8px">
+        <mat-form-field><mat-label>Se mide en</mat-label>
+          <mat-select [value]="form()['unit']" (selectionChange)="set('unit', $event.value)">
+            <mat-option value="g">gramos (sólido)</mat-option><mat-option value="ml">ml (líquido)</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field><mat-label>Tu porción ({{ form()['unit'] }})</mat-label><input matInput inputmode="decimal" [ngModel]="form()['serving_g']" (ngModelChange)="set('serving_g', $event)" placeholder="Ej. 170"></mat-form-field>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-accordion>
+    <mat-expansion-panel [expanded]="showNutri()" (opened)="showNutri.set(true)" (closed)="showNutri.set(false)">
+      <mat-expansion-panel-header>
+        <mat-panel-title>Nutrición por 100 {{ form()['unit'] }}</mat-panel-title>
+        <mat-panel-description>De la etiqueta</mat-panel-description>
+      </mat-expansion-panel-header>
+      <div class="grid2">
+        @for (f of fields; track f.key) {
+          <mat-form-field style="margin-bottom:8px"><mat-label>{{ f.label }} ({{ f.unit }})</mat-label><input matInput inputmode="decimal" [ngModel]="form()[f.key]" (ngModelChange)="set(f.key, $event)"></mat-form-field>
+        }
+      </div>
+    </mat-expansion-panel>
+    <mat-expansion-panel>
+      <mat-expansion-panel-header><mat-panel-title>Tu opinión</mat-panel-title></mat-expansion-panel-header>
+      <mat-form-field class="full"><mat-label>Nota</mat-label>
+        <mat-select [value]="form()['rating'] ? +form()['rating'] : ''" (selectionChange)="set('rating', $event.value)">
+          <mat-option value="">—</mat-option>@for (r of [1,2,3,4,5]; track r) { <mat-option [value]="r">{{ '★'.repeat(r) }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field class="full" style="margin-top:8px"><mat-label>Notas</mat-label><textarea matInput rows="3" [ngModel]="form()['notes']" (ngModelChange)="set('notes', $event)" placeholder="Sabor, si te cae bien, dónde lo encuentras…"></textarea></mat-form-field>
+    </mat-expansion-panel>
+  </mat-accordion>
 
   @if (isNew()) {
-    <section class="panel">
-      <h2>Precio (opcional)</h2>
-      <ng-container *ngTemplateOutlet="priceFields; context: { $implicit: firstPrice(), w: 'first' }" />
-    </section>
+    <mat-card appearance="outlined">
+      <mat-card-header><mat-icon mat-card-avatar>sell</mat-icon><mat-card-title>Precio (opcional)</mat-card-title></mat-card-header>
+      <mat-card-content style="padding-top:12px"><ng-container *ngTemplateOutlet="priceFields; context: { $implicit: firstPrice(), w: 'first' }" /></mat-card-content>
+    </mat-card>
   } @else {
     @if (metrics().length) {
-      <section class="panel">
-        <h2>Valor nutricional y precio</h2>
-        <div class="stats">@for (m of metrics(); track m.s) { <div class="stat"><b>{{ m.b }}</b><span>{{ m.s }}</span></div> }</div>
-      </section>
-    }
-    <section class="panel">
-      <h2>Precios y ofertas <button class="t-chip" (click)="openPrice()">+ Precio</button></h2>
-      <div class="list">
-        @for (pr of product()?.prices || []; track pr.id) {
-          <div class="row">
-            @if (pr.photo) { <img [src]="'/uploads/' + pr.photo" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover" (click)="viewer.set('/uploads/' + pr.photo)"> }
-            <div class="n">
-              <b>{{ soles(pr.price) }}</b>{{ pr.qty ? ' · ' + pr.qty + ' ' + form()['unit'] : '' }}
-              @if (pr.is_offer) { <span class="tag offer">{{ pr.offer_note || 'Oferta' }}</span> }
-              <div class="pmeta">{{ pr.store || 'Sin tienda' }} · {{ shortDate(pr.date) }}@if (perKg(pr); as k) { · {{ soles(k) }}/{{ form()['unit'] === 'ml' ? 'L' : 'kg' }} }</div>
-            </div>
-            <button class="x" (click)="removePrice(pr.id)" aria-label="Eliminar precio">✕</button>
+      <mat-card appearance="outlined">
+        <mat-card-header><mat-icon mat-card-avatar>insights</mat-icon><mat-card-title>Valor nutricional y precio</mat-card-title></mat-card-header>
+        <mat-card-content>
+          <div class="stats" style="margin-top:8px">
+            @for (m of metrics(); track m.s) { <mat-card appearance="filled"><mat-card-content><div class="title-l num">{{ m.b }}</div><div class="muted">{{ m.s }}</div></mat-card-content></mat-card> }
           </div>
-        } @empty { <div class="muted">Aún no registras precios.</div> }
-      </div>
-    </section>
+        </mat-card-content>
+      </mat-card>
+    }
+    <mat-card appearance="outlined">
+      <mat-card-header><mat-icon mat-card-avatar>sell</mat-icon><mat-card-title>Precios y ofertas</mat-card-title></mat-card-header>
+      <mat-card-content>
+        <mat-list>
+          @for (pr of product()?.prices || []; track pr.id) {
+            <mat-list-item lines="2">
+              @if (pr.photo) { <img matListItemAvatar class="thumb" [src]="'/uploads/' + pr.photo" alt="" (click)="viewer.set('/uploads/' + pr.photo)"> }
+              <span matListItemTitle><b>{{ soles(pr.price) }}</b>{{ pr.qty ? ' · ' + pr.qty + ' ' + form()['unit'] : '' }}{{ pr.is_offer ? ' · ' + (pr.offer_note || 'Oferta') : '' }}</span>
+              <span matListItemLine>{{ pr.store || 'Sin tienda' }} · {{ shortDate(pr.date) }}@if (perKg(pr); as k) { · {{ soles(k) }}/{{ form()['unit'] === 'ml' ? 'L' : 'kg' }} }</span>
+              <button matIconButton matListItemMeta (click)="removePrice(pr.id)" aria-label="Eliminar precio"><mat-icon>delete</mat-icon></button>
+            </mat-list-item>
+          } @empty { <p class="muted">Aún no registras precios.</p> }
+        </mat-list>
+      </mat-card-content>
+      <mat-card-actions><button matButton="tonal" (click)="openPrice()"><mat-icon>add</mat-icon>Precio</button></mat-card-actions>
+    </mat-card>
   }
 
-  <button class="btn-primary" style="height:52px" [disabled]="saving()" (click)="save()">{{ saving() ? 'Guardando…' : isNew() ? 'Guardar producto' : 'Guardar cambios' }}</button>
+  <button matButton="filled" style="height:52px" [disabled]="saving()" (click)="save()">{{ saving() ? 'Guardando…' : isNew() ? 'Guardar producto' : 'Guardar cambios' }}</button>
 </div>
 
 <ng-template #priceFields let-p let-w="w">
-  <div class="field"><label>Tienda</label>
-    <input class="inp" list="stores" [ngModel]="p.store" (ngModelChange)="upd(w, 'store', $event)" placeholder="Ej. Plaza Vea, Tottus, mercado">
-    <datalist id="stores">@for (s of stores(); track s) { <option [value]="s"></option> }</datalist>
+  <mat-form-field class="full"><mat-label>Tienda</mat-label>
+    <input matInput [matAutocomplete]="st" [ngModel]="p.store" (ngModelChange)="upd(w, 'store', $event)" placeholder="Ej. Plaza Vea, Tottus, mercado">
+    <mat-autocomplete #st="matAutocomplete">@for (s of stores(); track s) { <mat-option [value]="s">{{ s }}</mat-option> }</mat-autocomplete>
+  </mat-form-field>
+  <div class="grid2" style="margin-top:8px">
+    <mat-form-field><mat-label>Precio</mat-label><span matTextPrefix>S/&nbsp;</span><input matInput inputmode="decimal" [ngModel]="p.price" (ngModelChange)="upd(w, 'price', $event)"></mat-form-field>
+    <mat-form-field><mat-label>Contenido</mat-label><input matInput inputmode="decimal" [ngModel]="p.qty" (ngModelChange)="upd(w, 'qty', $event)" placeholder="1000"><span matTextSuffix>{{ form()['unit'] }}</span></mat-form-field>
   </div>
-  <div class="grid2">
-    <div class="field"><label>Precio (S/)</label><input class="inp" inputmode="decimal" [ngModel]="p.price" (ngModelChange)="upd(w, 'price', $event)"></div>
-    <div class="field"><label>Contenido ({{ form()['unit'] }})</label><input class="inp" inputmode="decimal" [ngModel]="p.qty" (ngModelChange)="upd(w, 'qty', $event)" placeholder="Ej. 1000"></div>
-  </div>
-  <div class="grid2">
-    <div class="field"><label>Fecha</label><input class="inp" type="date" [ngModel]="p.date" (ngModelChange)="upd(w, 'date', $event)"></div>
-    <div class="field" style="display:flex;align-items:flex-end"><label class="check-line" style="height:46px"><input type="checkbox" [checked]="p.is_offer" (change)="upd(w, 'is_offer', $any($event.target).checked)"> Es oferta</label></div>
+  <div class="grid2" style="margin-top:8px;align-items:center">
+    <mat-form-field><mat-label>Fecha</mat-label><input matInput type="date" [ngModel]="p.date" (ngModelChange)="upd(w, 'date', $event)"></mat-form-field>
+    <mat-checkbox [checked]="p.is_offer" (change)="upd(w, 'is_offer', $event.checked)">Es oferta</mat-checkbox>
   </div>
   @if (p.is_offer) {
-    <div class="grid2">
-      <div class="field"><label>Detalle</label><input class="inp" [ngModel]="p.offer_note" (ngModelChange)="upd(w, 'offer_note', $event)" placeholder="2x1, -30%…"></div>
-      <div class="field"><label>Válida hasta</label><input class="inp" type="date" [ngModel]="p.valid_until" (ngModelChange)="upd(w, 'valid_until', $event)"></div>
+    <div class="grid2" style="margin-top:8px">
+      <mat-form-field><mat-label>Detalle</mat-label><input matInput [ngModel]="p.offer_note" (ngModelChange)="upd(w, 'offer_note', $event)" placeholder="2x1, -30%…"></mat-form-field>
+      <mat-form-field><mat-label>Válida hasta</mat-label><input matInput type="date" [ngModel]="p.valid_until" (ngModelChange)="upd(w, 'valid_until', $event)"></mat-form-field>
     </div>
   }
 </ng-template>
 
-@if (priceOpen()) {
-  <div class="sheet-backdrop open" (click)="$event.target === $event.currentTarget ? priceOpen.set(false) : null">
-    <div class="sheet" role="dialog" aria-modal="true">
-      <div class="sheet-title" style="margin-bottom:12px">Nuevo precio</div>
-      <ng-container *ngTemplateOutlet="priceFields; context: { $implicit: price(), w: 'price' }" />
-      <div class="btn-row" style="margin:0 0 4px">
-        <label class="btn-soft" style="display:flex;align-items:center;justify-content:center;gap:6px">📷 {{ pricePhotoUrl() ? 'Cambiar foto' : 'Foto del precio' }}<input type="file" accept="image/*" hidden (change)="pickPricePhoto($event)"></label>
-        @if (pricePhotoUrl(); as u) { <img [src]="u" alt="" style="flex:0 0 46px;width:46px;height:46px;border-radius:10px;object-fit:cover"> }
-      </div>
-      <div class="sheet-actions"><button class="btn-primary" [disabled]="saving()" (click)="savePrice()">{{ saving() ? 'Guardando…' : 'Guardar precio' }}</button></div>
-    </div>
+<ng-template #priceTpl>
+  <h2 class="title-m" style="margin:8px 0 12px">Nuevo precio</h2>
+  <ng-container *ngTemplateOutlet="priceFields; context: { $implicit: price(), w: 'price' }" />
+  <div class="row" style="margin-top:8px">
+    <button matButton="outlined" (click)="pf.click()"><mat-icon>photo_camera</mat-icon>{{ pricePhotoUrl() ? 'Cambiar foto' : 'Foto del precio' }}</button>
+    @if (pricePhotoUrl(); as u) { <img [src]="u" alt="" class="thumb"> }
+    <input #pf type="file" accept="image/*" hidden (change)="pickPricePhoto($event)">
   </div>
-}
+  <div class="row" style="margin:12px 0 8px">
+    <button matButton="filled" class="grow" style="height:48px" [disabled]="saving()" (click)="savePrice()">{{ saving() ? 'Guardando…' : 'Guardar precio' }}</button>
+  </div>
+</ng-template>
 
 @if (viewer(); as v) { <div class="viewer" (click)="viewer.set(null)"><img [src]="v" alt=""></div> }

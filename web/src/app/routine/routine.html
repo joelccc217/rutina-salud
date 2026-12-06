@@ -1,148 +1,154 @@
-<header>
-  <div class="top-row">
-    <div class="app-title"><span>Rutina L5-S1</span></div>
-    <div class="top-actions">
-      <button class="reset-btn hl" (click)="histOpen.set(true)">Historial</button>
-      <button class="reset-btn" (click)="resetDay()">Reiniciar día</button>
+<div class="page">
+  <mat-button-toggle-group class="full" hideSingleSelectionIndicator [value]="currentDay()" (change)="selectDay($event.value)" aria-label="Día de la rutina">
+    @for (d of days; track d.day; let idx = $index) {
+      <mat-button-toggle class="grow" [value]="idx" [attr.aria-label]="'Día ' + (idx + 1)">
+        {{ d.day }}@if (isComplete(d)) {<mat-icon inline>check</mat-icon>}
+      </mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+
+  @let p = dayProgress(day());
+  <div class="row">
+    <mat-progress-bar class="grow" mode="determinate" [value]="p.total ? (p.done / p.total) * 100 : 0" />
+    <span class="muted num">{{ p.done }}/{{ p.total }} series</span>
+  </div>
+
+  <div class="row">
+    <div class="grow">
+      <h1 class="title-l">{{ day().day }}: {{ day().title }}</h1>
+      <div class="muted">{{ day().sub }}</div>
     </div>
   </div>
-  <div class="tabs">
-    @for (d of days; track d.day; let idx = $index) {
-      <button class="tab-btn" [class.active]="idx === currentDay()" [class.complete]="isComplete(d)" (click)="selectDay(idx)" [attr.aria-label]="'Día ' + (idx + 1)">{{ d.day }}</button>
-    }
+  <div class="row">
+    <button matButton="tonal" (click)="openHist()"><mat-icon>history</mat-icon>Historial</button>
+    <button matButton="outlined" (click)="resetDay()"><mat-icon>restart_alt</mat-icon>Reiniciar día</button>
   </div>
-  <div class="progress">
-    @let p = dayProgress(day());
-    <div class="progress-track"><div class="progress-fill" [style.width.%]="p.total ? (p.done / p.total) * 100 : 0"></div></div>
-    <div class="progress-text">{{ p.done }}/{{ p.total }} series</div>
-  </div>
-</header>
 
-<main>
-  <div class="day-header">
-    <div class="day-title">{{ day().day }}: {{ day().title }}</div>
-    <div class="day-sub">{{ day().sub }}</div>
-  </div>
-  <div class="warmup-bar">{{ day().warmup }}</div>
-  <div class="ex-list">
-    @for (b of day().blocks; track $index) {
-      @if (b.biserie) {
-        <div class="biserie-box">
-          <div class="biserie-tag">{{ b.label || 'Biserie (sin pausa entre A y B)' }}</div>
-          @for (item of b.items!; track item.id) { <ng-container *ngTemplateOutlet="card; context: { $implicit: item }" /> }
-        </div>
-      } @else {
-        <ng-container *ngTemplateOutlet="card; context: { $implicit: b }" />
-      }
+  <mat-card appearance="filled"><mat-card-content class="row"><mat-icon>self_improvement</mat-icon><span>{{ day().warmup }}</span></mat-card-content></mat-card>
+
+  @for (b of day().blocks; track $index) {
+    @if (b.biserie) {
+      <div class="biserie">
+        <div class="muted">{{ b.label || 'Biserie (sin pausa entre A y B)' }}</div>
+        @for (item of b.items!; track item.id) { <ng-container *ngTemplateOutlet="card; context: { $implicit: item }" /> }
+      </div>
+    } @else {
+      <ng-container *ngTemplateOutlet="card; context: { $implicit: b }" />
     }
-  </div>
-  <div class="cooldown-bar">{{ day().cooldown }}</div>
-</main>
+  }
+
+  <mat-card appearance="filled"><mat-card-content class="row"><mat-icon>spa</mat-icon><span>{{ day().cooldown }}</span></mat-card-content></mat-card>
+</div>
 
 <ng-template #card let-item>
   @let total = totalSets(item);
-  <div class="card" [class.done]="total > 0 && doneCount(item.id) >= total">
-    @if (total > 0) { <div class="check">✓</div> } @else { <div class="check" style="border-color:var(--danger);color:var(--danger)">!</div> }
-    <div class="ex-info">
-      <div class="ex-top">
-        <span class="ex-name">{{ item.num ? item.num + '. ' : '' }}{{ item.name }}</span>
-        <span class="sets-badge">{{ item.sets }}</span>
-      </div>
-      <div class="l5-tip">{{ item.tip }}</div>
-      @if (item.ref) { <div class="ref-line">Delavier · {{ item.ref }}</div> }
-      @if (lastLine(item); as ll) { <div class="last-line">{{ ll }}</div> }
+  @let done = total > 0 && doneCount(item.id) >= total;
+  <mat-card appearance="outlined" [class.card-done]="done">
+    <mat-card-header>
+      <mat-icon mat-card-avatar [class.good]="done">{{ total === 0 ? 'warning' : done ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+      <mat-card-title>{{ item.num ? item.num + '. ' : '' }}{{ item.name }}</mat-card-title>
+      <mat-card-subtitle>{{ item.sets }} · {{ item.rest > 0 ? 'descanso ' + item.rest + ' s' : total > 0 ? 'sin pausa' : '' }}</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <div>{{ item.tip }}</div>
+      @if (item.ref) { <div class="muted">Delavier · {{ item.ref }}</div> }
+      @if (lastLine(item); as ll) { <div class="muted num">{{ ll }}</div> }
       @if (total > 0) {
-        <div class="ex-ctrl">
+        <div class="set-buttons">
           @for (c of chips(item); track c.n) {
-            <button class="set-chip" [class]="c.cls" (click)="openSet(item.id, c.n)" [attr.aria-label]="'Serie ' + c.n">{{ c.label }}</button>
+            @if (c.cls === 'on') {
+              <button matButton="tonal" (click)="openSet(item.id, c.n)" [attr.aria-label]="'Serie ' + c.n">{{ c.label }}</button>
+            } @else if (c.cls === 'next') {
+              <button matButton="filled" (click)="openSet(item.id, c.n)" [attr.aria-label]="'Serie ' + c.n">{{ c.label }}</button>
+            } @else {
+              <button matButton="outlined" (click)="openSet(item.id, c.n)" [attr.aria-label]="'Serie ' + c.n">{{ c.label }}</button>
+            }
           }
-          <span class="rest-tag">{{ item.rest > 0 ? 'Descanso ' + item.rest + ' s' : 'Sin pausa' }}</span>
         </div>
       }
-    </div>
-  </div>
+    </mat-card-content>
+  </mat-card>
 </ng-template>
 
-<div class="timer-bar" [class.warn]="timer.phase() === 'warn'" [class.finished]="timer.phase() === 'done'">
-  <div class="timer-display" (click)="timer.reopen()">
-    <div class="time-num">{{ timer.text() }}</div>
-    <div class="timer-label">
-      @if (timer.finished()) { Siguiente serie<br>Activa el core }
-      @else if (timer.active()) { Descansando…<br>{{ timer.label() ? timer.label().slice(0, 24) : 'toca para ampliar' }} }
-      @else { El descanso inicia<br>al guardar una serie }
-    </div>
-  </div>
-  <div class="timer-controls">
-    <button class="t-chip" (click)="timer.reopen()" aria-label="Pantalla completa">⛶</button>
-    <button class="t-chip" (click)="timer.start(60)">60s</button>
-    <button class="t-chip" (click)="timer.start(90)">90s</button>
-    <button class="t-chip stop" (click)="timer.stop()" aria-label="Detener">✕</button>
-  </div>
-</div>
+<mat-toolbar class="timer-bar">
+  <button matButton (click)="timer.reopen()" class="num" style="font-size:1.4rem" [class.warn]="timer.phase() === 'warn'" [class.good]="timer.finished()">{{ timer.text() }}</button>
+  <span class="muted" style="white-space:normal;line-height:1.2">
+    @if (timer.finished()) { Siguiente serie } @else if (timer.active()) { Descansando } @else { Inicia al guardar }
+  </span>
+  <span class="spacer"></span>
+  <button matIconButton (click)="timer.reopen()" [disabled]="!timer.active()" aria-label="Pantalla completa"><mat-icon>fullscreen</mat-icon></button>
+  <button matButton (click)="timer.start(60)">60s</button>
+  <button matButton (click)="timer.start(90)">90s</button>
+  <button matIconButton (click)="timer.stop()" aria-label="Detener"><mat-icon>close</mat-icon></button>
+</mat-toolbar>
 
-@if (sheet(); as s) {
-  <div class="sheet-backdrop open" (click)="$event.target === $event.currentTarget ? closeSheet() : null">
-    <div class="sheet" role="dialog" aria-modal="true">
-      <div class="sheet-title">{{ s.item.num }}. {{ s.item.name }}</div>
-      <div class="sheet-sub">Serie {{ s.n }} de {{ s.total }} · {{ s.item.rest > 0 ? 'descanso ' + s.item.rest + 's' : 'sin descanso (sigue con la siguiente)' }}</div>
-      <div class="field">
-        <label for="shKg">{{ s.item.bw ? 'Lastre / asistencia (kg, opcional)' : 'Peso (kg)' }}</label>
-        <div class="stepper">
-          <button (click)="step('kg', -2.5)" aria-label="Restar 2.5 kg">−</button>
-          <input id="shKg" type="text" inputmode="decimal" placeholder="0" [(ngModel)]="s.kg" (keydown.enter)="sheetSave()">
-          <button (click)="step('kg', 2.5)" aria-label="Sumar 2.5 kg">+</button>
-        </div>
-      </div>
-      <div class="field">
-        <label for="shReps">Repeticiones</label>
-        <div class="stepper">
-          <button (click)="step('reps', -1)" aria-label="Restar repetición">−</button>
-          <input id="shReps" type="text" inputmode="numeric" [placeholder]="s.placeholder" [(ngModel)]="s.reps" (keydown.enter)="sheetSave()">
-          <button (click)="step('reps', 1)" aria-label="Sumar repetición">+</button>
-        </div>
-      </div>
-      <div class="sheet-actions">
-        @if (s.existing) { <button class="btn-danger" (click)="sheetRemove()">Quitar</button> }
-        <button class="btn-primary" (click)="sheetSave()">{{ s.existing ? '✓ Actualizar' : s.item.rest > 0 ? '✓ Guardar y descansar ' + s.item.rest + 's' : '✓ Guardar' }}</button>
-      </div>
+<ng-template #setTpl>
+  @if (sheet(); as s) {
+    <h2 class="title-m" style="margin:8px 0 0">{{ s.item.num }}. {{ s.item.name }}</h2>
+    <p class="muted">Serie {{ s.n }} de {{ s.total }} · {{ s.item.rest > 0 ? 'descanso ' + s.item.rest + ' s' : 'sin descanso (sigue con la siguiente)' }}</p>
+    <div class="row">
+      <button matIconButton (click)="step('kg', -2.5)" aria-label="Restar 2.5 kg"><mat-icon>remove</mat-icon></button>
+      <mat-form-field class="grow">
+        <mat-label>{{ s.item.bw ? 'Lastre / asistencia (kg)' : 'Peso (kg)' }}</mat-label>
+        <input matInput inputmode="decimal" [(ngModel)]="s.kg" (keydown.enter)="sheetSave()">
+      </mat-form-field>
+      <button matIconButton (click)="step('kg', 2.5)" aria-label="Sumar 2.5 kg"><mat-icon>add</mat-icon></button>
     </div>
-  </div>
-}
+    <div class="row" style="margin-top:8px">
+      <button matIconButton (click)="step('reps', -1)" aria-label="Restar repetición"><mat-icon>remove</mat-icon></button>
+      <mat-form-field class="grow">
+        <mat-label>Repeticiones</mat-label>
+        <input matInput inputmode="numeric" [placeholder]="s.placeholder" [(ngModel)]="s.reps" (keydown.enter)="sheetSave()">
+      </mat-form-field>
+      <button matIconButton (click)="step('reps', 1)" aria-label="Sumar repetición"><mat-icon>add</mat-icon></button>
+    </div>
+    <div class="row" style="margin:16px 0 8px">
+      @if (s.existing) { <button matButton="outlined" (click)="sheetRemove()"><mat-icon>delete</mat-icon>Quitar</button> }
+      <button matButton="filled" class="grow" style="height:48px" (click)="sheetSave()">{{ s.existing ? 'Actualizar' : s.item.rest > 0 ? 'Guardar y descansar ' + s.item.rest + ' s' : 'Guardar' }}</button>
+    </div>
+  }
+</ng-template>
 
-@if (histOpen()) {
-  <div class="sheet-backdrop open" (click)="$event.target === $event.currentTarget ? histOpen.set(false) : null">
-    <div class="sheet tall" role="dialog" aria-modal="true">
-      <div class="sheet-head">
-        <div class="sheet-title">Historial</div>
-        <button class="t-chip" (click)="histOpen.set(false)">Cerrar</button>
-      </div>
-      <select id="histFilter" [ngModel]="histFilter()" (ngModelChange)="histFilter.set($event)" aria-label="Filtrar por ejercicio">
-        <option value="">Todos los ejercicios</option>
+<ng-template #histTpl>
+  <h2 mat-dialog-title>Historial</h2>
+  <mat-dialog-content>
+    <mat-form-field class="full">
+      <mat-label>Ejercicio</mat-label>
+      <mat-select [value]="histFilter()" (selectionChange)="histFilter.set($event.value)">
+        <mat-option value="">Todos los ejercicios</mat-option>
         @for (g of histOptions; track g.label) {
-          <optgroup [label]="g.label">
-            @for (i of g.items; track i.id) { <option [value]="i.id">{{ i.num }}. {{ i.name }}</option> }
-          </optgroup>
+          <mat-optgroup [label]="g.label">
+            @for (i of g.items; track i.id) { <mat-option [value]="i.id">{{ i.num }}. {{ i.name }}</mat-option> }
+          </mat-optgroup>
         }
-      </select>
-      @if (!histRows().length) {
-        <div class="empty">Aún no hay series registradas.<br>Toca el número de una serie para anotar peso y repeticiones.</div>
-      } @else {
-        @if (histBest(); as b) { <div class="hist-summary">Mejor serie: <b>{{ fmtSet(b) }}</b> ({{ shortDate(b.date) }})</div> }
-        @for (d of histDays(); track d.date) {
-          <div class="hist-day">
-            <div class="hist-date"><span>{{ shortDate(d.date) }} · {{ d.day }}</span><span>{{ d.vol }}</span></div>
-            @for (e of d.exs; track e.name) { <div class="hist-ex"><span class="hn">{{ e.name }}</span><span class="hs">{{ e.sets }}</span></div> }
-          </div>
-        }
+      </mat-select>
+    </mat-form-field>
+    @if (!histRows().length) {
+      <p class="muted">Aún no hay series registradas. Toca el número de una serie para anotar peso y repeticiones.</p>
+    } @else {
+      @if (histBest(); as b) { <p>Mejor serie: <b>{{ fmtSet(b) }}</b> ({{ shortDate(b.date) }})</p> }
+      @for (d of histDays(); track d.date) {
+        <mat-list dense>
+          <div mat-subheader>{{ shortDate(d.date) }} · {{ d.day }} <span class="spacer"></span> {{ d.vol }}</div>
+          @for (e of d.exs; track e.name) {
+            <mat-list-item>
+              <span matListItemTitle>{{ e.name }}</span>
+              <span matListItemLine class="num">{{ e.sets }}</span>
+            </mat-list-item>
+          }
+        </mat-list>
+        <mat-divider />
       }
-      <div class="export-grid">
-        <button class="btn-primary" (click)="exportCSV()">Exportar CSV (Excel / Sheets)</button>
-        <button class="btn-ghost" (click)="copyCSV()">Copiar CSV</button>
-        <button class="btn-ghost" (click)="exportJSON()">Respaldo</button>
-        <button class="btn-ghost" (click)="importFile.click()">Importar</button>
-        <button class="btn-danger" (click)="clearLog()">Borrar</button>
-      </div>
-      <input #importFile type="file" accept=".json,application/json" hidden (change)="importJSON($event)">
-    </div>
-  </div>
-}
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions>
+    <button matButton="filled" (click)="exportCSV()"><mat-icon>download</mat-icon>CSV</button>
+    <button matButton (click)="copyCSV()">Copiar</button>
+    <button matButton (click)="exportJSON()">Respaldo</button>
+    <button matButton (click)="importFile.click()">Importar</button>
+    <button matButton (click)="clearLog()"><span class="warn">Borrar</span></button>
+    <span class="spacer"></span>
+    <button matButton (click)="closeHist()">Cerrar</button>
+    <input #importFile type="file" accept=".json,application/json" hidden (change)="importJSON($event)">
+  </mat-dialog-actions>
+</ng-template>

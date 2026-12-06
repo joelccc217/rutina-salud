@@ -1,61 +1,101 @@
 import { Component, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatTabsModule } from '@angular/material/tabs';
+import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatDialog } from '@angular/material/dialog';
 import { TimerService } from './core/timer.service';
-import { ToastService } from './core/toast.service';
 import { ApiService } from './core/api.service';
+import { AuthService } from './core/auth.service';
+import { PasswordDialog } from './account/password-dialog';
+
+const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Salud y alimentación'], ['/productos', 'Productos y precios'], ['/comparar', 'Comparar']];
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatToolbarModule, MatTabsModule, MatIconModule, MatButtonModule, MatMenuModule, MatProgressSpinnerModule],
   template: `
+    @if (showNav()) {
+      <mat-toolbar class="sticky">
+        <span>{{ title() }}</span>
+        <span class="spacer"></span>
+        @if (api.pending() > 0 || !api.online()) {
+          <mat-icon class="warn" [attr.aria-label]="'Sin conexión, ' + api.pending() + ' cambios por subir'">cloud_off</mat-icon>
+          <span class="muted" style="margin:0 8px 0 4px">{{ api.pending() }}</span>
+        }
+        <button matIconButton [matMenuTriggerFor]="account" aria-label="Cuenta"><mat-icon>account_circle</mat-icon></button>
+        <mat-menu #account="matMenu">
+          <div class="muted" style="padding:8px 16px">Sesión: {{ auth.username() }}</div>
+          <button mat-menu-item (click)="changePassword()"><mat-icon>key</mat-icon>Cambiar contraseña</button>
+          <button mat-menu-item (click)="auth.logout(true)"><mat-icon>devices</mat-icon>Cerrar sesión en todos</button>
+          <button mat-menu-item (click)="auth.logout()"><mat-icon>logout</mat-icon>Cerrar sesión</button>
+        </mat-menu>
+      </mat-toolbar>
+    }
+
     <router-outlet />
 
     @if (showNav()) {
-      @if (api.pending() > 0 || !api.online()) {
-        <div class="sync-pill off" style="position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:110;background:var(--bg)">
-          Sin conexión · {{ api.pending() }} cambio(s) por subir
-        </div>
-      }
-      <nav class="bottom-nav">
-        <a routerLink="/rutina" routerLinkActive="active"><span class="ic">🏋️</span>Rutina</a>
-        <a routerLink="/salud" routerLinkActive="active"><span class="ic">🥗</span>Salud</a>
-        <a routerLink="/productos" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: false }"><span class="ic">🛒</span>Productos</a>
+      <nav mat-tab-nav-bar class="bottom-nav" [tabPanel]="panel" mat-stretch-tabs="true">
+        <a mat-tab-link routerLink="/rutina" routerLinkActive #r1="routerLinkActive" [active]="r1.isActive"><mat-icon>fitness_center</mat-icon>Rutina</a>
+        <a mat-tab-link routerLink="/salud" routerLinkActive #r2="routerLinkActive" [active]="r2.isActive"><mat-icon>restaurant</mat-icon>Salud</a>
+        <a mat-tab-link routerLink="/productos" routerLinkActive #r3="routerLinkActive" [active]="r3.isActive || isCompare()"><mat-icon>shopping_cart</mat-icon>Productos</a>
       </nav>
+      <mat-tab-nav-panel #panel></mat-tab-nav-panel>
     }
 
-    <div class="rest" [class.open]="timer.open()" [class]="'ph-' + timer.phase()" role="dialog" aria-live="polite" aria-label="Descanso">
-      <button class="rest-min" (click)="timer.minimize()">Minimizar ⌄</button>
-      <div class="rest-title">{{ timer.finished() ? 'Descanso terminado' : 'Descanso' }}</div>
-      <div class="ring">
-        <svg viewBox="0 0 280 280" aria-hidden="true">
-          <circle class="ring-bg" cx="140" cy="140" r="124" />
-          <circle class="ring-fg" cx="140" cy="140" r="124" [attr.stroke-dasharray]="timer.RING" [style.stroke-dashoffset]="timer.RING * (1 - timer.fraction())" transform="rotate(-90 140 140)" />
-        </svg>
-        <div class="ring-center">
-          <div class="rest-num">{{ timer.text() }}</div>
-          <div class="rest-unit">{{ timer.finished() ? 'a la siguiente serie' : 'restantes' }}</div>
+    @if (timer.open()) {
+      <div class="rest-overlay" role="dialog" aria-live="polite" aria-label="Descanso">
+        <div class="row full" style="max-width:420px">
+          <span class="title-m muted">{{ timer.finished() ? 'Descanso terminado' : 'Descanso' }}</span>
+          <span class="spacer"></span>
+          <button matButton="outlined" (click)="timer.minimize()"><mat-icon>expand_more</mat-icon>Minimizar</button>
+        </div>
+        <div class="rest-ring">
+          <mat-progress-spinner mode="determinate" [diameter]="ringSize" [strokeWidth]="8"
+            [value]="timer.finished() ? 100 : timer.fraction() * 100" [color]="timer.phase() === 'warn' ? 'warn' : 'primary'" />
+          <div class="center">
+            <div class="time" [class.warn]="timer.phase() === 'warn'" [class.good]="timer.finished()">{{ timer.text() }}</div>
+            <div class="muted">{{ timer.finished() ? 'a la siguiente serie' : 'restantes' }}</div>
+          </div>
+        </div>
+        <div class="title-l">{{ timer.label() || 'Descanso libre' }}</div>
+        <div class="muted">{{ timer.sub() || 'Respira · core activo' }}</div>
+        <div class="rest-actions">
+          <button matButton="outlined" (click)="timer.adjust(-15)">−15 s</button>
+          <button matButton="outlined" (click)="timer.adjust(15)">+15 s</button>
+        </div>
+        <div class="rest-actions">
+          <button matButton="filled" style="height:56px" (click)="timer.stop()">{{ timer.finished() ? 'Continuar' : 'Saltar descanso' }}</button>
         </div>
       </div>
-      <div class="rest-ex">{{ timer.label() || 'Descanso libre' }}</div>
-      <div class="rest-next">{{ timer.sub() || 'Respira · core activo' }}</div>
-      <div class="rest-btns">
-        <button (click)="timer.adjust(-15)" aria-label="Restar 15 segundos">−15s</button>
-        <button (click)="timer.adjust(15)" aria-label="Sumar 15 segundos">+15s</button>
-      </div>
-      <button class="rest-skip" (click)="timer.stop()">{{ timer.finished() ? '▶ Continuar' : 'Saltar descanso →' }}</button>
-    </div>
-
-    <div class="toast" [class.show]="toast.show()" role="status">{{ toast.msg() }}</div>
+    }
   `,
 })
 export class App {
   readonly timer = inject(TimerService);
-  readonly toast = inject(ToastService);
   readonly api = inject(ApiService);
+  readonly auth = inject(AuthService);
   private router = inject(Router);
+  private dialog = inject(MatDialog);
   readonly showNav = signal(false);
+  readonly title = signal('');
+  readonly isCompare = signal(false);
+  readonly ringSize = Math.min(window.innerWidth * 0.75, window.innerHeight * 0.42, 380);
+
   constructor() {
-    this.router.events.subscribe(e => { if (e instanceof NavigationEnd) this.showNav.set(!e.urlAfterRedirects.startsWith('/login')); });
+    inject(MatIconRegistry).setDefaultFontSetClass('material-symbols-outlined');
+    this.router.events.subscribe(e => {
+      if (!(e instanceof NavigationEnd)) return;
+      const url = e.urlAfterRedirects;
+      this.showNav.set(!url.startsWith('/login'));
+      this.isCompare.set(url.startsWith('/comparar'));
+      this.title.set(TITLES.find(([p]) => url.startsWith(p))?.[1] || '');
+    });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') this.timer.minimize(); });
   }
+  changePassword() { this.dialog.open(PasswordDialog, { width: '420px' }); }
 }

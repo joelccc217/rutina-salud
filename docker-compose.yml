@@ -13,6 +13,7 @@ services:
     ports: ["3000:3000"]
     environment:
       DATABASE_URL: postgres://rutina:rutina@db:5432/rutina
+      APP_USER: joel
       APP_PASSWORD: cambia-esto
     volumes: [data:/data]
 volumes:

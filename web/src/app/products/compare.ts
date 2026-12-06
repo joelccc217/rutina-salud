@@ -1,5 +1,9 @@
 import { Component, computed, inject, input, signal, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { MatTableModule } from '@angular/material/table';
+import { MatCardModule } from '@angular/material/card';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { ApiService } from '../core/api.service';
 import { Product, perKg, proteinPerSol, proteinPer100kcal } from './models';
 import { soles } from '../core/util';
@@ -7,7 +11,7 @@ import { soles } from '../core/util';
 interface Metric { label: string; get: (p: Product) => number | null; better: 'high' | 'low' | null; fmt: (n: number) => string }
 const f1 = (n: number) => String(+n.toFixed(1));
 
-@Component({ selector: 'app-compare', imports: [RouterLink], templateUrl: './compare.html' })
+@Component({ selector: 'app-compare', imports: [RouterLink, MatTableModule, MatCardModule, MatButtonModule, MatIconModule], templateUrl: './compare.html' })
 export class Compare implements OnInit {
   private api = inject(ApiService);
   readonly ids = input<string>('');
@@ -37,6 +41,7 @@ export class Compare implements OnInit {
       return { label: m.label, cells: vals.map(v => ({ text: v == null ? '—' : m.fmt(v), best: best !== null && v === best && new Set(known).size > 1 })) };
     }).filter(r => r.cells.some(c => c.text !== '—'));
   });
+  readonly columns = computed(() => ['metric', ...this.products().map((_, i) => 'p' + i)]);
   readonly wins = computed(() => {
     const w = this.products().map(() => 0);
     this.rows().forEach(r => r.cells.forEach((c, i) => { if (c.best) w[i]++; }));

@@ -1,126 +1,162 @@
-<div class="page-head">
-  <div class="top-row"><div class="app-title">Salud y alimentación</div></div>
-  <div class="date-nav">
-    <button (click)="moveDay(-1)" aria-label="Día anterior">‹</button>
-    <div class="date-label">{{ dateLabel() }}</div>
-    <button (click)="moveDay(1)" [disabled]="day() >= today" aria-label="Día siguiente">›</button>
-  </div>
-</div>
-
 <div class="page">
-  <section class="panel">
-    <h2>Proteína <span>meta {{ protGoal() }} g</span></h2>
-    <div class="big">{{ round(protein()) }} g</div>
-    <div class="bar"><div [style.width.%]="pct(protein(), protGoal())"></div></div>
-    <div class="muted">{{ kcal() ? '≈ ' + round(kcal()) + ' kcal registradas' : 'Toca un botón para registrar lo que comiste.' }}</div>
-    <div class="chips">
-      @for (x of presets(); track $index) {
-        <button class="chip" [class.sel]="editMode()" (click)="tapPreset($index)">{{ x.n }}<small>{{ x.p }} g prot{{ x.k ? ' · ' + x.k + ' kcal' : '' }}</small></button>
+  <div class="row">
+    <button matIconButton (click)="moveDay(-1)" aria-label="Día anterior"><mat-icon>chevron_left</mat-icon></button>
+    <h1 class="title-l grow" style="text-align:center;text-transform:capitalize">{{ dateLabel() }}</h1>
+    <button matIconButton (click)="moveDay(1)" [disabled]="day() >= today" aria-label="Día siguiente"><mat-icon>chevron_right</mat-icon></button>
+  </div>
+
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-icon mat-card-avatar>egg_alt</mat-icon>
+      <mat-card-title>Proteína</mat-card-title>
+      <mat-card-subtitle>Meta {{ protGoal() }} g</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <div class="big">{{ round(protein()) }} g</div>
+      <mat-progress-bar mode="determinate" [value]="pct(protein(), protGoal())" />
+      <p class="muted">{{ kcal() ? '≈ ' + round(kcal()) + ' kcal registradas' : 'Toca un botón para registrar lo que comiste.' }}</p>
+      <mat-chip-set aria-label="Comidas rápidas">
+        @for (x of presets(); track $index) {
+          <mat-chip [highlighted]="editMode()" (click)="tapPreset($index)">
+            @if (editMode()) { <mat-icon matChipAvatar>edit</mat-icon> }
+            {{ x.n }} · {{ x.p }} g
+          </mat-chip>
+        }
+      </mat-chip-set>
+      @if (dayMeals().length) {
+        <mat-list>
+          @for (m of dayMeals(); track m.id) {
+            <mat-list-item>
+              <span matListItemTitle>{{ m.name }}</span>
+              <span matListItemLine class="num">{{ time(m.t) }} · {{ m.protein }} g prot{{ m.kcal ? ' · ' + round(m.kcal) + ' kcal' : '' }}</span>
+              <button matIconButton matListItemMeta (click)="removeMeal(m)" aria-label="Quitar"><mat-icon>delete</mat-icon></button>
+            </mat-list-item>
+          }
+        </mat-list>
       }
+    </mat-card-content>
+    <mat-card-actions>
       @if (editMode()) {
-        <button class="chip add" (click)="editMode.set(false)">✓ Listo</button>
+        <button matButton="tonal" (click)="editMode.set(false)"><mat-icon>check</mat-icon>Listo</button>
+        <span class="muted" style="margin-left:8px">Toca un botón para editarlo</span>
       } @else {
-        <button class="chip add" (click)="openFood()">+ Otra</button>
-        <button class="chip add" (click)="editMode.set(true)" aria-label="Editar botones">✎</button>
+        <button matButton="tonal" (click)="openFood()"><mat-icon>add</mat-icon>Otra comida</button>
+        <button matButton (click)="editMode.set(true)"><mat-icon>edit</mat-icon>Editar botones</button>
       }
-    </div>
-    @if (dayMeals().length) {
-      <div class="list" style="margin-top:10px">
-        @for (m of dayMeals(); track m.id) {
-          <div class="row"><div class="n">{{ m.name }}</div><div class="v">{{ time(m.t) }} · {{ m.protein }} g</div><button class="x" (click)="removeMeal(m)" aria-label="Quitar">✕</button></div>
+    </mat-card-actions>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-icon mat-card-avatar>water_drop</mat-icon>
+      <mat-card-title>Agua</mat-card-title>
+      <mat-card-subtitle>Meta {{ waterGoal() }} ml</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <div class="big">{{ dayWater() }} ml</div>
+      <mat-progress-bar mode="determinate" [value]="pct(dayWater(), waterGoal())" />
+    </mat-card-content>
+    <mat-card-actions>
+      <button matButton="tonal" (click)="addWater(250)">+250 ml</button>
+      <button matButton="tonal" (click)="addWater(500)">+500 ml</button>
+      <button matButton (click)="addWater(-250)">−250</button>
+    </mat-card-actions>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-icon mat-card-avatar>monitor_weight</mat-icon>
+      <mat-card-title>Peso corporal</mat-card-title>
+      <mat-card-subtitle>{{ weightMeta() || 'Sin registros' }}</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <div class="row" style="margin-top:8px">
+        <mat-form-field class="grow">
+          <mat-label>Peso en ayunas (kg)</mat-label>
+          <input matInput inputmode="decimal" [ngModel]="weightInput()" (ngModelChange)="weightInput.set($event)" (keydown.enter)="saveWeight()">
+        </mat-form-field>
+        <button matButton="filled" (click)="saveWeight()">Guardar</button>
+      </div>
+      <svg class="chart" viewBox="0 0 300 120" preserveAspectRatio="none" aria-label="Gráfico de peso">
+        @if (chart(); as c) {
+          <polyline [attr.points]="c.line" fill="none" stroke="var(--mat-sys-primary)" stroke-width="2" vector-effect="non-scaling-stroke" />
+          @for (p of c.pts; track $index) { <circle [attr.cx]="p.x" [attr.cy]="p.y" r="2.5" fill="var(--mat-sys-primary)" /> }
+          <text x="4" y="11" font-size="9" fill="currentColor" opacity=".55">{{ c.mx }}</text>
+          <text x="4" y="118" font-size="9" fill="currentColor" opacity=".55">{{ c.mn }}</text>
+        } @else {
+          <text x="150" y="64" text-anchor="middle" font-size="11" fill="currentColor" opacity=".5">Registra al menos 2 días para ver la tendencia</text>
+        }
+      </svg>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-icon mat-card-avatar>insights</mat-icon>
+      <mat-card-title>Últimos 7 días</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <div class="stats" style="margin-top:8px">
+        @for (s of stats(); track $index) {
+          <mat-card appearance="filled"><mat-card-content><div class="title-l num">{{ s.b }}</div><div class="muted">{{ s.s }}</div></mat-card-content></mat-card>
         }
       </div>
-    }
-  </section>
+    </mat-card-content>
+  </mat-card>
 
-  <section class="panel">
-    <h2>Agua <span>meta {{ waterGoal() }} ml</span></h2>
-    <div class="big">{{ dayWater() }} ml</div>
-    <div class="bar water"><div [style.width.%]="pct(dayWater(), waterGoal())"></div></div>
-    <div class="btn-row">
-      <button class="btn-soft" (click)="addWater(250)">+250 ml</button>
-      <button class="btn-soft" (click)="addWater(500)">+ 500</button>
-      <button class="btn-soft" (click)="addWater(-250)" aria-label="Quitar 250 ml">−250</button>
-    </div>
-  </section>
-
-  <section class="panel">
-    <h2>Peso corporal <span>{{ weightMeta() }}</span></h2>
-    <div class="btn-row">
-      <input class="inp" style="flex:2" type="text" inputmode="decimal" placeholder="kg en ayunas" [ngModel]="weightInput()" (ngModelChange)="weightInput.set($event)" (keydown.enter)="saveWeight()">
-      <button class="btn-primary" (click)="saveWeight()">Guardar</button>
-    </div>
-    <svg class="chart" viewBox="0 0 300 120" preserveAspectRatio="none" aria-label="Gráfico de peso">
-      @if (chart(); as c) {
-        <polyline [attr.points]="c.line" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" />
-        @for (p of c.pts; track $index) { <circle [attr.cx]="p.x" [attr.cy]="p.y" r="2.5" fill="var(--accent)" /> }
-        <text x="4" y="11" font-size="9" fill="currentColor" opacity=".55">{{ c.mx }}</text>
-        <text x="4" y="118" font-size="9" fill="currentColor" opacity=".55">{{ c.mn }}</text>
-      } @else {
-        <text x="150" y="64" text-anchor="middle" font-size="11" fill="currentColor" opacity=".5">Registra al menos 2 días para ver la tendencia</text>
-      }
-    </svg>
-  </section>
-
-  <section class="panel">
-    <h2>Últimos 7 días</h2>
-    <div class="stats">
-      @for (s of stats(); track $index) { <div class="stat"><b>{{ s.b }}</b><span>{{ s.s }}</span></div> }
-    </div>
-  </section>
-
-  <section class="panel">
-    <h2>Metas y consejos <button class="t-chip" (click)="openGoals()">Editar metas</button></h2>
-    <ul class="tips">
-      <li>Entrenas de 6 a 7 am: si puedes, algo ligero antes (fruta o yogur) y una comida con proteína después.</li>
-      <li>Reparte la proteína en 3 o 4 comidas en vez de concentrarla en una.</li>
-      <li>Toma agua desde que te levantas; llega al gimnasio ya hidratado.</li>
-      <li>Pesarte a la misma hora (en ayunas) hace la tendencia más fiable.</li>
-    </ul>
-    <p class="muted" style="margin-top:8px">Valores aproximados y orientativos. No sustituyen la indicación de un médico o nutricionista.</p>
-  </section>
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-icon mat-card-avatar>tips_and_updates</mat-icon>
+      <mat-card-title>Metas y consejos</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <ul style="padding-left:20px;margin:12px 0">
+        <li>Entrenas de 6 a 7 am: algo ligero antes (fruta o yogur) y proteína después.</li>
+        <li>Reparte la proteína en 3 o 4 comidas.</li>
+        <li>Toma agua al levantarte; llega hidratado.</li>
+        <li>Pésate a la misma hora, en ayunas.</li>
+      </ul>
+      <p class="muted">Valores aproximados y orientativos. No sustituyen la indicación de un médico o nutricionista.</p>
+    </mat-card-content>
+    <mat-card-actions><button matButton="tonal" (click)="openGoals()"><mat-icon>flag</mat-icon>Editar metas</button></mat-card-actions>
+  </mat-card>
 </div>
 
-@if (foodOpen()) {
-  <div class="sheet-backdrop open" (click)="$event.target === $event.currentTarget ? foodOpen.set(false) : null">
-    <div class="sheet" role="dialog" aria-modal="true">
-      <div class="sheet-title" style="margin-bottom:12px">{{ editingPreset() >= 0 ? 'Editar botón rápido' : 'Agregar comida' }}</div>
-      @if (editingPreset() < 0 && products().length) {
-        <div class="grid2">
-          <div class="field"><label>Desde un producto guardado</label>
-            <select class="inp" [(ngModel)]="food.productId" (ngModelChange)="food.grams=''; fromProduct()">
-              <option value="">— ninguno —</option>
-              @for (p of products(); track p.id) { <option [value]="p.id">{{ p.name }}{{ p.brand ? ' · ' + p.brand : '' }}</option> }
-            </select>
-          </div>
-          <div class="field"><label>Cantidad (g/ml)</label><input class="inp" inputmode="decimal" [(ngModel)]="food.grams" (ngModelChange)="fromProduct()" [disabled]="!food.productId"></div>
-        </div>
-      }
-      <div class="field"><label>Nombre</label><input class="inp" [(ngModel)]="food.name" placeholder="Ej. Pollo sancochado 150 g"></div>
-      <div class="grid2">
-        <div class="field"><label>Proteína (g)</label><input class="inp" inputmode="decimal" [(ngModel)]="food.protein" placeholder="0"></div>
-        <div class="field"><label>Calorías (opcional)</label><input class="inp" inputmode="numeric" [(ngModel)]="food.kcal" placeholder="0"></div>
-      </div>
-      @if (editingPreset() < 0) { <label class="check-line"><input type="checkbox" [(ngModel)]="food.save"> Guardar como botón rápido</label> }
-      <div class="sheet-actions">
-        @if (editingPreset() >= 0) { <button class="btn-danger" (click)="deletePreset()">Quitar botón</button> }
-        <button class="btn-primary" (click)="saveFood()">{{ editingPreset() >= 0 ? 'Guardar' : 'Agregar' }}</button>
-      </div>
+<ng-template #foodTpl>
+  <h2 class="title-m" style="margin:8px 0 12px">{{ editingPreset() >= 0 ? 'Editar botón rápido' : 'Agregar comida' }}</h2>
+  @if (editingPreset() < 0 && products().length) {
+    <div class="grid2">
+      <mat-form-field>
+        <mat-label>Desde un producto</mat-label>
+        <mat-select [(ngModel)]="food.productId" (selectionChange)="food.grams = ''; fromProduct()">
+          <mat-option value="">— ninguno —</mat-option>
+          @for (p of products(); track p.id) { <mat-option [value]="p.id">{{ p.name }}{{ p.brand ? ' · ' + p.brand : '' }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Cantidad (g/ml)</mat-label>
+        <input matInput inputmode="decimal" [(ngModel)]="food.grams" (ngModelChange)="fromProduct()" [disabled]="!food.productId">
+      </mat-form-field>
     </div>
+  }
+  <mat-form-field class="full" style="margin-top:8px"><mat-label>Nombre</mat-label><input matInput [(ngModel)]="food.name" placeholder="Ej. Pollo sancochado 150 g"></mat-form-field>
+  <div class="grid2" style="margin-top:8px">
+    <mat-form-field><mat-label>Proteína (g)</mat-label><input matInput inputmode="decimal" [(ngModel)]="food.protein"></mat-form-field>
+    <mat-form-field><mat-label>Calorías (opcional)</mat-label><input matInput inputmode="numeric" [(ngModel)]="food.kcal"></mat-form-field>
   </div>
-}
+  @if (editingPreset() < 0) { <mat-checkbox [(ngModel)]="food.save">Guardar como botón rápido</mat-checkbox> }
+  <div class="row" style="margin:12px 0 8px">
+    @if (editingPreset() >= 0) { <button matButton="outlined" (click)="deletePreset()"><mat-icon>delete</mat-icon>Quitar botón</button> }
+    <button matButton="filled" class="grow" style="height:48px" (click)="saveFood()">{{ editingPreset() >= 0 ? 'Guardar' : 'Agregar' }}</button>
+  </div>
+</ng-template>
 
-@if (goalsOpen()) {
-  <div class="sheet-backdrop open" (click)="$event.target === $event.currentTarget ? goalsOpen.set(false) : null">
-    <div class="sheet" role="dialog" aria-modal="true">
-      <div class="sheet-title" style="margin-bottom:12px">Metas diarias</div>
-      <div class="field"><label>Proteína (g/día)</label><input class="inp" inputmode="numeric" [(ngModel)]="goalForm.protein"></div>
-      <p class="muted" style="margin:-4px 0 10px">{{ goalHint() }}</p>
-      <div class="field"><label>Agua (ml/día)</label><input class="inp" inputmode="numeric" [(ngModel)]="goalForm.water"></div>
-      <div class="sheet-actions">
-        <button class="btn-ghost" (click)="resetPresets()">Restaurar botones</button>
-        <button class="btn-primary" (click)="saveGoals()">Guardar</button>
-      </div>
-    </div>
+<ng-template #goalsTpl>
+  <h2 class="title-m" style="margin:8px 0 12px">Metas diarias</h2>
+  <mat-form-field class="full"><mat-label>Proteína (g/día)</mat-label><input matInput inputmode="numeric" [(ngModel)]="goalForm.protein"><mat-hint>{{ goalHint() }}</mat-hint></mat-form-field>
+  <mat-form-field class="full" style="margin-top:12px"><mat-label>Agua (ml/día)</mat-label><input matInput inputmode="numeric" [(ngModel)]="goalForm.water"></mat-form-field>
+  <div class="row" style="margin:12px 0 8px">
+    <button matButton="outlined" (click)="resetPresets()">Restaurar botones</button>
+    <button matButton="filled" class="grow" style="height:48px" (click)="saveGoals()">Guardar</button>
   </div>
-}
+</ng-template>

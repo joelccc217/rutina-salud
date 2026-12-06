@@ -1,13 +1,10 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 
 @Injectable({ providedIn: 'root' })
 export class ToastService {
-  readonly msg = signal('');
-  readonly show = signal(false);
-  private h: any;
-  say(m: string, ms = 2400) {
-    this.msg.set(m); this.show.set(true);
-    clearTimeout(this.h);
-    this.h = setTimeout(() => this.show.set(false), ms);
+  private snack = inject(MatSnackBar);
+  say(m: string, ms = 2500) {
+    this.snack.open(m, 'OK', { duration: ms, verticalPosition: 'top' });
   }
 }
