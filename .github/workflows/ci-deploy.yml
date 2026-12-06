@@ -1,0 +1,53 @@
+name: CI y despliegue
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compilar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            api/package-lock.json
+      - name: API (dependencias y sintaxis)
+        working-directory: api
+        run: |
+          npm ci --omit=dev --no-audit --no-fund
+          node --check server.js
+      - name: Frontend Angular
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npx ng build --configuration production
+      - name: Imagen Docker
+        run: docker build -t rutina-salud:ci .
+
+  deploy:
+    name: Desplegar en Easypanel
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Llamar al webhook de Easypanel
+        env:
+          DEPLOY_URL: ${{ secrets.EASYPANEL_DEPLOY_URL }}
+        run: |
+          if [ -z "$DEPLOY_URL" ]; then
+            echo "::error::Falta el secreto EASYPANEL_DEPLOY_URL (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          curl -fsS -X POST "$DEPLOY_URL" -o /dev/null -w "Easypanel respondió %{http_code}\n"

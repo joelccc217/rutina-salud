@@ -31,7 +31,14 @@ Dockerfile  Build en 2 etapas: Angular → imagen Node que sirve todo en el puer
    - **Domains**: agrega tu dominio o el que te da Easypanel, **puerto 3000**, HTTPS activado.
 4. **Deploy**. Comprueba `https://tu-dominio/api/health` → `{"ok":true}`.
 
-Para actualizar: cada push a `main` → botón **Deploy** (o activa *Auto Deploy*).
+### Despliegue automático
+Cada PR se compila en GitHub Actions (API, Angular e imagen Docker). Al hacer merge a `main`, la acción llama al webhook de Easypanel y se despliega solo.
+
+Configuración (una vez):
+1. Easypanel → `app` → **Implementaciones** → copia la URL de *Activación de implementación*.
+2. GitHub → repo → **Settings → Secrets and variables → Actions → New repository secret**: nombre `EASYPANEL_DEPLOY_URL`, valor esa URL.
+
+No actives también el *Auto Deploy* de Easypanel, o se desplegará dos veces por cada cambio.
 
 ### Instalar en el celular
 Abre el dominio, entra con la contraseña y:
