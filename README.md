@@ -42,6 +42,12 @@ Configuración (una vez):
 
 No actives también el *Auto Deploy* de Easypanel, o se desplegará dos veces por cada cambio.
 
+### Registrar productos y ofertas (sin IA)
+Pestaña **Registrar**:
+- **Pendientes**: en la tienda tomas fotos (frente, etiqueta, precio) y opcionalmente tienda, precio y oferta; se guardan al instante. Luego tocas *Transcribir* y llenas los datos viendo la foto al lado (toca la foto para acercar). Al guardar, las fotos pasan al producto.
+- **Escribir**: frases simples («avena Quaker 900 g 11.50 Tottus oferta hasta 15/12») o el escáner de código de barras, que trae la nutrición de Open Food Facts.
+Siempre ves una tarjeta para revisar antes de guardar, con la comparación contra tus precios anteriores.
+
 ### Instalar en el celular
 Abre el dominio, entra con la contraseña y:
 - **Android (Chrome)**: menú ⋮ → *Instalar app*.

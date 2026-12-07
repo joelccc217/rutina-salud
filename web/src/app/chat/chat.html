@@ -1,0 +1,62 @@
+@if (busy()) { <mat-progress-bar mode="indeterminate" class="sticky" /> }
+<div class="page">
+  <div class="row">
+    <a matButton routerLink="/registrar"><mat-icon>arrow_back</mat-icon>Pendientes</a>
+    <span class="spacer"></span>
+    <button matIconButton (click)="clear()" aria-label="Borrar conversación" matTooltip="Borrar conversación"><mat-icon>delete_sweep</mat-icon></button>
+  </div>
+
+  <div class="msgs">
+    @for (m of msgs(); track $index) {
+      <div class="msg" [class.me]="m.from === 'me'" [class.bot]="m.from === 'bot'">
+        <mat-card [appearance]="m.from === 'me' ? 'filled' : 'outlined'">
+          <mat-card-content>
+            {{ m.text }}
+            @if (m.link?.length) {
+              <div class="row wrap" style="margin-top:6px">
+                @for (l of m.link; track l.id) { <button matButton="tonal" (click)="open(l.id)"><mat-icon>open_in_new</mat-icon>{{ l.name }}</button> }
+              </div>
+            }
+          </mat-card-content>
+        </mat-card>
+      </div>
+    }
+  </div>
+
+  @if (draft().length) {
+    @if (missing().length) {
+      <mat-chip-set aria-label="Datos que faltan">@for (q of missing(); track q) { <mat-chip disableRipple>{{ q }}</mat-chip> }</mat-chip-set>
+    }
+    @for (it of draft(); track $index; let i = $index) {
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-icon mat-card-avatar>{{ it.match_id ? 'inventory_2' : 'add_box' }}</mat-icon>
+          <mat-card-title>{{ it.match_id ? 'Producto existente' : 'Producto nuevo' }}</mat-card-title>
+          <mat-card-subtitle>Revisa y confirma{{ it.source ? ' · nutrición de ' + it.source : '' }}</mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content style="padding-top:8px">
+          <app-item-form [item]="it" (itemChange)="setItem(i, $event)" [products]="products()" [stores]="stores()" />
+        </mat-card-content>
+        @if (draft().length > 1) {
+          <mat-card-actions><button matButton (click)="dropItem(i)"><mat-icon>remove_circle</mat-icon>Quitar este producto</button></mat-card-actions>
+        }
+      </mat-card>
+    }
+    <div class="row">
+      <button matButton="outlined" (click)="cancel()" [disabled]="busy()">Descartar</button>
+      <button matButton="filled" class="grow" style="height:48px" (click)="save()" [disabled]="busy()"><mat-icon>check</mat-icon>Guardar</button>
+    </div>
+  }
+
+  <div class="composer">
+    <div class="row">
+      <button matIconButton (click)="scan()" aria-label="Escanear código de barras" matTooltip="Código de barras"><mat-icon>barcode_scanner</mat-icon></button>
+      <mat-form-field class="grow" subscriptSizing="dynamic">
+        <textarea matInput rows="1" [(ngModel)]="text" (keydown.enter)="$event.preventDefault(); send()"
+          [placeholder]="draft().length ? 'Corrige algo: «11.90»' : 'Producto, contenido, precio, tienda…'" cdkTextareaAutosize></textarea>
+      </mat-form-field>
+      <button matIconButton (click)="send()" [disabled]="busy() || !text.trim()" aria-label="Enviar"><mat-icon>send</mat-icon></button>
+    </div>
+  </div>
+  <div #bottom></div>
+</div>
