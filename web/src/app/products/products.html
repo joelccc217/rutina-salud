@@ -1,5 +1,5 @@
 <div class="page">
-  <div class="row">
+  <div class="row narrow">
     <mat-button-toggle-group class="grow" hideSingleSelectionIndicator [value]="tab()" (change)="setTab($event.value)">
       <mat-button-toggle class="grow" value="lista">Productos ({{ products().length }})</mat-button-toggle>
       <mat-button-toggle class="grow" value="ofertas">Ofertas ({{ offers().length }})</mat-button-toggle>
@@ -7,7 +7,8 @@
   </div>
 
   @if (tab() === 'lista') {
-    <mat-form-field class="full">
+    <div class="filters">
+    <mat-form-field>
       <mat-label>Buscar</mat-label>
       <mat-icon matPrefix>search</mat-icon>
       <input matInput type="search" placeholder="Nombre, marca o categoría" [ngModel]="search()" (ngModelChange)="search.set($event)">
@@ -30,14 +31,14 @@
         </mat-select>
       </mat-form-field>
     </div>
-    <div class="row">
       <button [matButton]="compareMode() ? 'filled' : 'outlined'" (click)="toggleCompare()">
         <mat-icon>{{ compareMode() ? 'close' : 'compare_arrows' }}</mat-icon>{{ compareMode() ? 'Cancelar' : 'Comparar' }}
       </button>
-      @if (compareMode()) { <span class="muted">Elige de 2 a 4 productos</span> }
-    </div>
+      </div>
+    @if (compareMode()) { <span class="muted">Elige de 2 a 4 productos</span> }
 
-    <mat-list>
+
+    <mat-list class="product-grid">
       @for (p of filtered(); track p.id) {
         <mat-list-item (click)="tap(p)" style="cursor:pointer;height:auto;padding:6px 0" lines="3">
           @if (p.photo) { <img matListItemAvatar class="thumb" [src]="'/uploads/' + p.photo" alt="" loading="lazy"> }
@@ -56,7 +57,7 @@
       }
     </mat-list>
   } @else {
-    <mat-list>
+    <mat-list class="product-grid">
       @for (o of offers(); track o.id) {
         <mat-list-item [routerLink]="['/productos', o.product_id]" style="cursor:pointer;height:auto;padding:6px 0" lines="3">
           @if (o.photo) { <img matListItemAvatar class="thumb" [src]="'/uploads/' + o.photo" alt="" loading="lazy"> }

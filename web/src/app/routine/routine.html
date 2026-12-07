@@ -1,3 +1,4 @@
+<div class="routine-grid">
 <div class="page">
   <mat-button-toggle-group class="full" hideSingleSelectionIndicator [value]="currentDay()" (change)="selectDay($event.value)" aria-label="Día de la rutina">
     @for (d of days; track d.day; let idx = $index) {
@@ -38,6 +39,38 @@
   }
 
   <mat-card appearance="filled"><mat-card-content class="row"><mat-icon>spa</mat-icon><span>{{ day().cooldown }}</span></mat-card-content></mat-card>
+</div>
+<aside class="routine-aside">
+  <mat-card appearance="outlined">
+    <mat-card-header><mat-icon mat-card-avatar>timer</mat-icon><mat-card-title>Descanso</mat-card-title>
+      <mat-card-subtitle>{{ timer.finished() ? 'Siguiente serie' : timer.active() ? timer.label() : 'Inicia al guardar una serie' }}</mat-card-subtitle></mat-card-header>
+    <mat-card-content>
+      <div class="big" style="text-align:center" [class.warn]="timer.phase() === 'warn'" [class.good]="timer.finished()">{{ timer.text() }}</div>
+      <mat-progress-bar mode="determinate" [value]="timer.active() ? (timer.finished() ? 100 : timer.fraction() * 100) : 0" />
+    </mat-card-content>
+    <mat-card-actions>
+      <button matButton (click)="timer.start(60)">60 s</button>
+      <button matButton (click)="timer.start(90)">90 s</button>
+      <button matIconButton (click)="timer.reopen()" [disabled]="!timer.active()" aria-label="Pantalla completa"><mat-icon>fullscreen</mat-icon></button>
+      <button matIconButton (click)="timer.stop()" aria-label="Detener"><mat-icon>close</mat-icon></button>
+    </mat-card-actions>
+  </mat-card>
+  <mat-card appearance="outlined">
+    <mat-card-header><mat-icon mat-card-avatar>calendar_view_week</mat-icon><mat-card-title>Esta semana</mat-card-title></mat-card-header>
+    <mat-card-content>
+      <mat-nav-list>
+        @for (d of days; track d.day; let idx = $index) {
+          @let dp = dayProgress(d);
+          <a mat-list-item [activated]="idx === currentDay()" (click)="selectDay(idx)">
+            <mat-icon matListItemIcon [class.good]="isComplete(d)">{{ isComplete(d) ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+            <span matListItemTitle>{{ d.day }} · {{ d.title }}</span>
+            <span matListItemLine class="num">{{ dp.done }}/{{ dp.total }} series</span>
+          </a>
+        }
+      </mat-nav-list>
+    </mat-card-content>
+  </mat-card>
+</aside>
 </div>
 
 <ng-template #card let-item>
