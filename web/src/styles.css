@@ -101,3 +101,52 @@ img.ex-thumb { object-fit: cover; }
 .steps-bars .fill.low { background: var(--mat-sys-outline-variant); }
 .steps-bars .lbl { font: var(--mat-sys-label-small); color: var(--mat-sys-on-surface-variant); }
 .code-box { font-family: ui-monospace, monospace; word-break: break-all; background: var(--mat-sys-surface-container-high); padding: 8px 12px; border-radius: 8px; }
+
+/* Modo entrenamiento (pantalla completa, un ejercicio por vista) */
+body.focus-mode, body.focus-mode.with-timer, body.desktop.focus-mode { padding-bottom: 0; overflow: hidden; }
+.wo { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; background: var(--mat-sys-surface);
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.wo-head { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 8px; min-height: 56px; }
+.wo-title { min-width: 0; }
+.wo-title .title-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wo-track { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain; scrollbar-width: none; }
+.wo-track::-webkit-scrollbar { display: none; }
+.wo-slide { flex: 0 0 100%; width: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column;
+  overflow-y: auto; padding: 0 16px; box-sizing: border-box; }
+.wo-slide > * { width: 100%; max-width: 560px; margin-left: auto; margin-right: auto; }
+.wo-body { flex: 1; display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
+.wo-media { position: relative; width: 100%; aspect-ratio: 16 / 10; max-height: 26vh; border: 0; padding: 0; border-radius: 16px; overflow: hidden;
+  background: #fff; cursor: pointer; flex-shrink: 0; }
+.wo-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .5s; }
+.wo-media img.show { opacity: 1; }
+.wo-media-tag { position: absolute; right: 8px; bottom: 8px; padding: 2px 10px; border-radius: 12px; font: var(--mat-sys-label-large);
+  background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); }
+.wo-tag { font: var(--mat-sys-label-large); color: var(--mat-sys-primary); }
+.wo-name { margin: 0; }
+.wo-text { font: var(--mat-sys-body-large); }
+.wo-safety { font: var(--mat-sys-body-small); }
+.wo-sets { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0 2px; }
+.wo-sets .wo-set { min-width: 64px; flex-shrink: 0; }
+.wo-input { display: flex; flex-direction: column; gap: 10px; padding: 10px 0 12px; }
+.wo-kg { display: flex; align-items: center; gap: 8px; }
+.wo-step.mat-mdc-icon-button { width: 64px; height: 64px; padding: 16px; flex-shrink: 0;
+  background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); }
+.wo-step .mat-icon { font-size: 32px; width: 32px; height: 32px; }
+.wo-kg-val { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: 6px; border-bottom: 2px solid var(--mat-sys-primary); }
+.wo-kg-val input { width: 100%; min-width: 0; max-width: 140px; border: 0; outline: 0; background: transparent; text-align: right;
+  font: var(--mat-sys-display-small); color: var(--mat-sys-on-surface); font-variant-numeric: tabular-nums; }
+.wo-steps { align-self: center; }
+.wo-steps .mat-button-toggle-appearance-standard .mat-button-toggle-label-content { line-height: 36px; padding: 0 14px; }
+.wo-reps { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.wo-reps .wo-rep { min-width: 52px; height: 52px; padding: 0; flex-shrink: 0; font-size: 1.15rem; }
+.wo-save.mat-mdc-button-base { height: 60px; font-size: 1.05rem; }
+.wo-actions { padding: 12px 0 16px; display: flex; }
+.wo-actions .wo-save { flex: 1; }
+.wo-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; }
+.wo-hero.mat-icon { font-size: 72px; width: 72px; height: 72px; color: var(--mat-sys-primary); }
+.wo-pending { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.wo-foot { display: flex; align-items: center; padding: 4px 8px; border-top: 1px solid var(--mat-sys-outline-variant); min-height: 56px; }
+@media (max-height: 700px) { .wo-media { max-height: 22vh; } .wo-safety { display: none; } }
+.wo-start.mat-mdc-button-base { height: 56px; font-size: 1.05rem; }
+.wo-input { position: sticky; bottom: 0; background: var(--mat-sys-surface); z-index: 1; }

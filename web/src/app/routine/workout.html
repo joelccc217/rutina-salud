@@ -1,0 +1,150 @@
+@let p = progress();
+<div class="wo">
+  <header class="wo-head">
+    <button matIconButton (click)="exit()" aria-label="Salir del modo entrenamiento"><mat-icon>close</mat-icon></button>
+    <div class="grow wo-title">
+      <div class="title-s">{{ day().day }} · {{ day().title }}</div>
+      <div class="muted num">{{ p.done }}/{{ p.total }} series</div>
+    </div>
+    <button matIconButton [matMenuTriggerFor]="list" aria-label="Lista de ejercicios"><mat-icon>format_list_numbered</mat-icon></button>
+    <mat-menu #list="matMenu">
+      @for (s of slides(); track $index; let i = $index) {
+        @if (s.kind === 'item') {
+          <button mat-menu-item (click)="go(i)">
+            <mat-icon>{{ isDone(s) ? 'check_circle' : s.total ? 'radio_button_unchecked' : 'info' }}</mat-icon>
+            <span>{{ s.item!.num ? s.item!.num + '. ' : '' }}{{ s.item!.name }}</span>
+          </button>
+        }
+      }
+    </mat-menu>
+  </header>
+  <mat-progress-bar mode="determinate" [value]="p.total ? (p.done / p.total) * 100 : 0" />
+
+  <div class="wo-track" #track (scroll)="onScroll()">
+    @for (s of slides(); track $index; let i = $index) {
+      <section class="wo-slide" [attr.aria-hidden]="i !== index()">
+        @switch (s.kind) {
+          @case ('warmup') {
+            <div class="wo-center">
+              <mat-icon class="wo-hero">self_improvement</mat-icon>
+              <h1 class="title-l">{{ day().title }}</h1>
+              <p class="muted">{{ day().sub }}</p>
+              <p class="wo-text">{{ day().warmup }}</p>
+              <p class="muted">Desliza a la izquierda para pasar de ejercicio. Toca la foto para ver la técnica completa.</p>
+            </div>
+            <div class="wo-actions">
+              <button matButton="filled" class="wo-save" (click)="go(1)"><mat-icon>play_arrow</mat-icon>Empezar</button>
+            </div>
+          }
+          @case ('end') {
+            <div class="wo-center">
+              <mat-icon class="wo-hero" [class.good]="store.isComplete(day())">{{ store.isComplete(day()) ? 'emoji_events' : 'spa' }}</mat-icon>
+              <h1 class="title-l">{{ store.isComplete(day()) ? '¡Día completado!' : 'Cierre' }}</h1>
+              <p class="wo-text">{{ day().cooldown }}</p>
+              <p class="muted num">{{ p.done }} de {{ p.total }} series</p>
+              @if (pendingList().length) {
+                <p class="muted">Pendientes:</p>
+                <div class="wo-pending">
+                  @for (x of pendingList(); track x.item!.id) {
+                    <button matButton="outlined" (click)="goTo(x.item!.id)">{{ x.item!.num }}. {{ x.item!.name }}</button>
+                  }
+                </div>
+              }
+            </div>
+            <div class="wo-actions">
+              <button matButton="filled" class="wo-save" (click)="exit()"><mat-icon>done_all</mat-icon>Terminar</button>
+            </div>
+          }
+          @default {
+            @let it = s.item!;
+            @let n = setNo(s);
+            @let dr = d_(s);
+            <div class="wo-body">
+              @if (s.ex; as ex) {
+                <button class="wo-media" (click)="openTech(ex)" [attr.aria-label]="'Ver técnica de ' + it.name">
+                  <img [src]="img(ex, 0)" [class.show]="frame() === 0" alt="" loading="lazy">
+                  <img [src]="img(ex, 1)" [class.show]="frame() === 1" alt="" loading="lazy">
+                  <span class="wo-media-tag"><mat-icon inline>info</mat-icon> Técnica</span>
+                </button>
+              }
+              @if (s.label) { <div class="wo-tag">{{ s.label }}</div> }
+              <h2 class="title-l wo-name">{{ it.num ? it.num + '. ' : '' }}{{ it.name }}</h2>
+              <div class="title-s">{{ it.sets }}{{ it.rest > 0 ? ' · descanso ' + it.rest + ' s' : s.total ? ' · sin pausa' : '' }}</div>
+              <div class="wo-text">{{ it.tip }}</div>
+              @if (s.ex?.safety) { <div class="muted wo-safety"><mat-icon inline>health_and_safety</mat-icon> {{ s.ex!.safety }}</div> }
+
+            </div>
+
+            @if (s.total && !it.simple) {
+              <div class="wo-input">
+                <div class="wo-sets" role="tablist" aria-label="Series">
+                  @for (k of setsOf(s); track k) {
+                    @let e = entry(s, k);
+                    @if (k === n) {
+                      <button matButton="filled" class="wo-set" (click)="pickSet(s, k)" [attr.aria-label]="'Serie ' + k + ' seleccionada'">{{ e ? fmt(e) : 'S' + k }}</button>
+                    } @else if (e) {
+                      <button matButton="tonal" class="wo-set" (click)="pickSet(s, k)" [attr.aria-label]="'Serie ' + k + ' hecha'">{{ fmt(e) }}</button>
+                    } @else {
+                      <button matButton="outlined" class="wo-set" (click)="pickSet(s, k)" [attr.aria-label]="'Serie ' + k">S{{ k }}</button>
+                    }
+                  }
+                </div>
+                <div class="wo-kg">
+                  <button matIconButton class="wo-step" (click)="stepKg(s, -1)" [attr.aria-label]="'Restar ' + kgStep() + ' kg'"><mat-icon>remove</mat-icon></button>
+                  <label class="wo-kg-val">
+                    <input inputmode="decimal" [ngModel]="dr.kg" (ngModelChange)="setKg(s, $event)" placeholder="0" [attr.aria-label]="it.bw ? 'Lastre o asistencia en kg' : 'Peso en kg'">
+                    <span class="muted">{{ it.bw ? 'kg extra' : 'kg' }}</span>
+                  </label>
+                  <button matIconButton class="wo-step" (click)="stepKg(s, 1)" [attr.aria-label]="'Sumar ' + kgStep() + ' kg'"><mat-icon>add</mat-icon></button>
+                </div>
+                <mat-button-toggle-group class="wo-steps" hideSingleSelectionIndicator [value]="kgStep()" (change)="setStep($event.value)" aria-label="Incremento de peso">
+                  <mat-button-toggle [value]="1">±1</mat-button-toggle>
+                  <mat-button-toggle [value]="2">±2</mat-button-toggle>
+                  <mat-button-toggle [value]="2.5">±2.5</mat-button-toggle>
+                  <mat-button-toggle [value]="5">±5</mat-button-toggle>
+                </mat-button-toggle-group>
+                <div class="wo-reps" aria-label="Repeticiones">
+                  @for (r of repChoices(s); track r) {
+                    @if (dr.reps === r) {
+                      <button matButton="filled" class="wo-rep" (click)="setReps(s, r)">{{ r }}</button>
+                    } @else if (inRange(s, r)) {
+                      <button matButton="tonal" class="wo-rep" (click)="setReps(s, r)">{{ r }}</button>
+                    } @else {
+                      <button matButton="outlined" class="wo-rep" (click)="setReps(s, r)">{{ r }}</button>
+                    }
+                  }
+                </div>
+                <div class="row">
+                  @if (entry(s, n)) {
+                    <button matIconButton (click)="remove(s)" aria-label="Quitar serie"><mat-icon>delete</mat-icon></button>
+                    <button matButton="filled" class="wo-save grow" (click)="save(s)"><mat-icon>check</mat-icon>Actualizar serie {{ n }}</button>
+                  } @else {
+                    <button matButton="filled" class="wo-save grow" (click)="save(s)">
+                      <mat-icon>check</mat-icon>Serie {{ n }} de {{ s.total }}{{ it.rest > 0 ? ' · descansar ' + it.rest + ' s' : '' }}
+                    </button>
+                  }
+                </div>
+              </div>
+            } @else if (s.total) {
+              <div class="wo-actions">
+                <button matButton="filled" class="wo-save" (click)="save(s)"><mat-icon>{{ isDone(s) ? 'undo' : 'check' }}</mat-icon>{{ isDone(s) ? 'Marcar pendiente' : 'Hecho' }}</button>
+              </div>
+            }
+          }
+        }
+      </section>
+    }
+  </div>
+
+  <footer class="wo-foot">
+    <button matButton (click)="go(index() - 1)" [disabled]="index() === 0"><mat-icon>chevron_left</mat-icon>Anterior</button>
+    <span class="spacer"></span>
+    @if (timer.active()) {
+      <button matButton="tonal" class="num" (click)="timer.reopen()"><mat-icon>timer</mat-icon>{{ timer.text() }}</button>
+    } @else {
+      <span class="muted num">{{ index() + 1 }} / {{ slides().length }}</span>
+    }
+    <span class="spacer"></span>
+    <button matButton (click)="go(index() + 1)" [disabled]="index() === slides().length - 1">Siguiente<mat-icon iconPositionEnd>chevron_right</mat-icon></button>
+  </footer>
+</div>
