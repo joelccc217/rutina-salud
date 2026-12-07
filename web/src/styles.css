@@ -150,3 +150,14 @@ body.focus-mode, body.focus-mode.with-timer, body.desktop.focus-mode { padding-b
 @media (max-height: 700px) { .wo-media { max-height: 22vh; } .wo-safety { display: none; } }
 .wo-start.mat-mdc-button-base { height: 56px; font-size: 1.05rem; }
 .wo-input { position: sticky; bottom: 0; background: var(--mat-sys-surface); z-index: 1; }
+
+.wo-input { gap: 14px; }
+.wo-block { display: flex; flex-direction: column; gap: 6px; }
+.wo-label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font: var(--mat-sys-title-small); }
+.wo-label .muted { font: var(--mat-sys-body-medium); }
+.wo-steprow { display: flex; align-items: center; justify-content: center; gap: 8px; font: var(--mat-sys-body-small); }
+.wo-reps { flex-wrap: wrap; overflow: visible; }
+.wo-reps .wo-rep { flex: 1 0 44px; min-width: 44px; max-width: 72px; }
+.wo-sets { flex-wrap: nowrap; }
+.wo-media { max-height: 22vh; }
+@media (max-height: 860px) { .wo-safety { display: none; } }
