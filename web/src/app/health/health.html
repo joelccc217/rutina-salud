@@ -5,6 +5,8 @@
     <button matIconButton (click)="moveDay(1)" [disabled]="day() >= today" aria-label="Día siguiente"><mat-icon>chevron_right</mat-icon></button>
   </div>
 
+  <app-activity [day]="day()" />
+
   <div class="cards-2">
   <mat-card appearance="outlined">
     <mat-card-header>

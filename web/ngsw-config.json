@@ -23,6 +23,16 @@
       }
     },
     {
+      "name": "ejercicios",
+      "installMode": "lazy",
+      "updateMode": "prefetch",
+      "resources": {
+        "files": [
+          "/ex-img/**"
+        ]
+      }
+    },
+    {
       "name": "fuentes",
       "installMode": "lazy",
       "updateMode": "prefetch",

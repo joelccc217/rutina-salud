@@ -79,8 +79,86 @@ const bad = (res, msg) => res.status(400).json({ error: msg });
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", true);
-app.use(express.json({ limit: "5mb" }));
 app.use((req, res, next) => { res.setHeader("X-Content-Type-Options", "nosniff"); next(); });
+
+/* ---------- Health Connect (app Android "HC Webhook") ---------- */
+// La app envía por POST lo nuevo de Health Connect. Se autentica con el encabezado x-api-key
+// (token que se ve en Salud → Actividad automática). Va antes del JSON global por su límite mayor.
+const TZ = process.env.APP_TZ || "America/Lima";
+const SAMPLE_TYPES = { steps: "count", distance: "meters", active_calories: "calories" };
+const intOrNull = v => (numOrNull(v) === null ? null : Math.round(+v));
+const isoOrNull = v => { const d = new Date(v); return v && !isNaN(d) ? d.toISOString() : null; };
+const hcToken = async () => (await one("SELECT value FROM settings WHERE key='_hc_token'"))?.value || null;
+
+async function importHealth(b) {
+  const c = await pool.connect();
+  const n = { samples: 0, sessions: 0, weight: 0, deleted: 0 };
+  try {
+    await c.query("BEGIN");
+    for (const [type, field] of Object.entries(SAMPLE_TYPES)) {
+      for (const r of Array.isArray(b[type]) ? b[type] : []) {
+        const s = isoOrNull(r?.start_time), e = isoOrNull(r?.end_time), v = numOrNull(r?.[field]);
+        if (!s || !e || v === null) continue;
+        const id = strOrNull(r.metadata?.id);
+        await c.query(`INSERT INTO activity_samples (key, type, start_time, end_time, value, source, hc_id) VALUES ($1,$2,$3,$4,$5,$6,$7)
+                       ON CONFLICT (key) DO UPDATE SET start_time=$3, end_time=$4, value=$5, source=$6`,
+          [id ? "hc:" + id : `${type}|${s}`, type, s, e, v, strOrNull(r.metadata?.data_origin), id]);
+        n.samples++;
+      }
+    }
+    for (const r of Array.isArray(b.exercise) ? b.exercise : []) {
+      const s = isoOrNull(r?.start_time), e = isoOrNull(r?.end_time);
+      if (!s || !e) continue;
+      const id = strOrNull(r.metadata?.id);
+      await c.query(`INSERT INTO activity_sessions (key, kind, type, start_time, end_time, duration_s, steps, distance_m, avg_hr, source, hc_id)
+                     VALUES ($1,'exercise',$2,$3,$4,$5,$6,$7,$8,$9,$10)
+                     ON CONFLICT (key) DO UPDATE SET type=$2, start_time=$3, end_time=$4, duration_s=$5, steps=$6, distance_m=$7, avg_hr=$8, source=$9`,
+        [id ? "hc:" + id : `exercise|${s}`, strOrNull(r.type, 60), s, e, intOrNull(r.duration_seconds), intOrNull(r.steps), numOrNull(r.distance_meters),
+         intOrNull(r.avg_heart_rate_bpm), strOrNull(r.metadata?.data_origin), id]);
+      n.sessions++;
+    }
+    for (const r of Array.isArray(b.sleep) ? b.sleep : []) {
+      const e = isoOrNull(r?.session_end_time), dur = numOrNull(r?.duration_seconds);
+      if (!e || dur === null) continue;
+      const s = new Date(Date.parse(e) - dur * 1000).toISOString(), id = strOrNull(r.metadata?.id);
+      await c.query(`INSERT INTO activity_sessions (key, kind, start_time, end_time, duration_s, source, hc_id) VALUES ($1,'sleep',$2,$3,$4,$5,$6)
+                     ON CONFLICT (key) DO UPDATE SET start_time=$2, end_time=$3, duration_s=$4, source=$5`,
+        [id ? "hc:" + id : `sleep|${e}`, s, e, Math.round(dur), strOrNull(r.metadata?.data_origin), id]);
+      n.sessions++;
+    }
+    for (const r of Array.isArray(b.weight) ? b.weight : []) {
+      const t = isoOrNull(r?.time), kg = numOrNull(r?.kilograms);
+      if (!t || kg === null || kg < 30 || kg > 300) continue;
+      await c.query(`INSERT INTO body_weight (date, kg) VALUES (($1::timestamptz AT TIME ZONE $3)::date, $2)
+                     ON CONFLICT (date) DO UPDATE SET kg=$2`, [t, +kg.toFixed(1), TZ]);
+      n.weight++;
+    }
+    const del = (Array.isArray(b.deleted) ? b.deleted : []).map(d => strOrNull(d?.id)).filter(Boolean);
+    if (del.length) {
+      n.deleted += (await c.query("DELETE FROM activity_samples WHERE hc_id = ANY($1)", [del])).rowCount;
+      n.deleted += (await c.query("DELETE FROM activity_sessions WHERE hc_id = ANY($1)", [del])).rowCount;
+    }
+    await c.query(`INSERT INTO settings (key, value) VALUES ('_hc_last', $1) ON CONFLICT (key) DO UPDATE SET value=$1`,
+      [JSON.stringify({ at: new Date().toISOString(), app: strOrNull(b.app_version, 40), ...n })]);
+    await c.query("COMMIT");
+  } catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; }
+  finally { c.release(); }
+  return n;
+}
+
+app.post("/api/hc/webhook", express.json({ limit: "30mb" }), async (req, res) => {
+  const ip = req.ip;
+  if (tooMany(ip)) return res.status(429).json({ error: "Demasiados intentos" });
+  const sent = String(req.get("x-api-key") || req.get("authorization")?.replace(/^Bearer\s+/i, "") || "");
+  const tok = await hcToken();
+  if (!tok || sent.length !== tok.length || !crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(tok))) {
+    addFail(ip); return res.status(401).json({ error: "token inválido" });
+  }
+  if (!req.body || typeof req.body !== "object") return bad(res, "JSON inválido");
+  res.json({ ok: true, ...(await importHealth(req.body)) });
+});
+
+app.use(express.json({ limit: "5mb" }));
 
 app.get("/api/health", (req, res) => res.json({ ok: true }));
 
@@ -190,6 +268,57 @@ api.put("/weight/:date", async (req, res) => {
 api.put("/settings/:key", async (req, res) => {
   if (!/^[a-z][a-z0-9_]{0,40}$/.test(req.params.key)) return bad(res, "clave inválida");
   await q("INSERT INTO settings (key, value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2", [req.params.key, JSON.stringify(req.body?.value ?? null)]);
+  res.json({ ok: true });
+});
+
+/* ---------- Actividad (Health Connect) ---------- */
+api.get("/activity", async (req, res) => {
+  const days = Math.min(400, Math.max(1, Math.round(numOrNull(req.query.days) || 30)));
+  const [daily, sessions, last, cfg] = await Promise.all([
+    q(`SELECT (start_time AT TIME ZONE $2)::date AS date,
+         round(sum(value) FILTER (WHERE type='steps'))::int AS steps,
+         round(sum(value) FILTER (WHERE type='distance'))::int AS distance_m,
+         round(sum(value) FILTER (WHERE type='active_calories'))::int AS active_kcal
+       FROM activity_samples WHERE start_time >= now() - make_interval(days => $1 + 1)
+       GROUP BY 1 ORDER BY 1`, [days, TZ]),
+    q(`SELECT key, kind, type, start_time, end_time, duration_s, steps, distance_m, avg_hr, source,
+         (end_time AT TIME ZONE $2)::date AS date
+       FROM activity_sessions WHERE end_time >= now() - make_interval(days => $1 + 1) ORDER BY start_time DESC`, [days, TZ]),
+    one("SELECT value FROM settings WHERE key='_hc_last'"),
+    one("SELECT value FROM settings WHERE key='activity'")
+  ]);
+  res.json({ daily, sessions, lastSync: last?.value || null, settings: cfg?.value || {} });
+});
+api.get("/hc/config", async (req, res) => {
+  let tok = await hcToken();
+  if (!tok) {
+    tok = crypto.randomBytes(24).toString("base64url");
+    await q("INSERT INTO settings (key, value) VALUES ('_hc_token', $1) ON CONFLICT (key) DO NOTHING", [JSON.stringify(tok)]);
+    tok = await hcToken();
+  }
+  const last = await one("SELECT value FROM settings WHERE key='_hc_last'");
+  res.json({ path: "/api/hc/webhook", header: "x-api-key", token: tok, lastSync: last?.value || null });
+});
+api.post("/hc/token", async (req, res) => {
+  const tok = crypto.randomBytes(24).toString("base64url");
+  await q("INSERT INTO settings (key, value) VALUES ('_hc_token', $1) ON CONFLICT (key) DO UPDATE SET value=$1", [JSON.stringify(tok)]);
+  res.json({ token: tok });
+});
+api.post("/activity/clear", async (req, res) => {
+  await q("DELETE FROM activity_samples"); await q("DELETE FROM activity_sessions");
+  res.json({ ok: true });
+});
+
+/* ---------- Biblioteca de ejercicios ---------- */
+api.get("/exercise-notes", async (req, res) =>
+  res.json(await q(`SELECT ex_id AS "exId", video_url AS "videoUrl", notes FROM exercise_notes`)));
+api.put("/exercise-notes/:id", async (req, res) => {
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(req.params.id)) return bad(res, "id inválido");
+  const url = strOrNull(req.body?.videoUrl, 300), notes = strOrNull(req.body?.notes, 2000);
+  if (url && !/^https:\/\//.test(url)) return bad(res, "El video debe ser un enlace https");
+  if (!url && !notes) await q("DELETE FROM exercise_notes WHERE ex_id=$1", [req.params.id]);
+  else await q(`INSERT INTO exercise_notes (ex_id, video_url, notes) VALUES ($1,$2,$3)
+                ON CONFLICT (ex_id) DO UPDATE SET video_url=$2, notes=$3, updated_at=now()`, [req.params.id, url, notes]);
   res.json({ ok: true });
 });
 

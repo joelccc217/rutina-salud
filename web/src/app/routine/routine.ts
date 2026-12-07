@@ -20,6 +20,8 @@ import { ApiService } from '../core/api.service';
 import { TimerService } from '../core/timer.service';
 import { ToastService } from '../core/toast.service';
 import { routineData, itemsOfDay, totalSets, findItem, Item, Day } from './routine.data';
+import { exerciseForRoutine } from '../exercises/exercise.data';
+import { openExercise } from '../exercises/open-exercise';
 import { localDate, weekKey, todayIndex, shortDate, fmtNum, hasVal, parseNum, pad, exportFile } from '../core/util';
 
 export interface LogEntry {
@@ -40,11 +42,14 @@ export class Routine implements OnInit, OnDestroy {
   private toast = inject(ToastService);
   readonly timer = inject(TimerService);
   private setSheet = new SheetCtl(inject(MatBottomSheet));
-  private histDlg = new DialogCtl(inject(MatDialog));
+  private dialog = inject(MatDialog);
+  private histDlg = new DialogCtl(this.dialog);
   private setTpl = viewChild.required<TemplateRef<unknown>>('setTpl');
   private histTpl = viewChild.required<TemplateRef<unknown>>('histTpl');
 
   readonly days = routineData;
+  readonly exFor = exerciseForRoutine;
+  openTech(id: string) { const ex = exerciseForRoutine(id); if (ex) openExercise(this.dialog, ex); }
   readonly log = signal<LogEntry[]>(this.api.cached<LogEntry[]>(URL) || []);
   readonly currentDay = signal(this.initialDay());
   readonly sheet = signal<SheetState | null>(null);
