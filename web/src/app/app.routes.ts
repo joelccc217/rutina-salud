@@ -9,6 +9,7 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'rutina' },
       { path: 'rutina', loadComponent: () => import('./routine/routine').then(m => m.Routine) },
+      { path: 'progreso', loadComponent: () => import('./routine/progress').then(m => m.Progress) },
       { path: 'entrenar/:d', loadComponent: () => import('./routine/workout').then(m => m.Workout) },
       { path: 'entrenar', loadComponent: () => import('./routine/workout').then(m => m.Workout) },
       { path: 'salud', loadComponent: () => import('./health/health').then(m => m.Health) },

@@ -15,6 +15,7 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { SheetCtl, DialogCtl } from '../core/sheet';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Router } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
 import { ApiService } from '../core/api.service';
@@ -32,7 +33,7 @@ interface SheetState { id: string; n: number; total: number; item: Item; existin
 
 @Component({
   selector: 'app-routine',
-  imports: [FormsModule, NgTemplateOutlet, MatButtonModule, MatButtonToggleModule, MatCardModule, MatIconModule, MatProgressBarModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatToolbarModule, MatListModule, MatDividerModule, MatChipsModule, MatDialogModule],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, MatButtonModule, MatButtonToggleModule, MatCardModule, MatIconModule, MatProgressBarModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatToolbarModule, MatListModule, MatDividerModule, MatChipsModule, MatDialogModule],
   templateUrl: './routine.html',
 })
 export class Routine implements OnInit, OnDestroy {

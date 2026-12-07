@@ -165,3 +165,25 @@ CREATE TABLE IF NOT EXISTS captures (
   note        TEXT,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Diario de comidas: macros y momento del día.
+ALTER TABLE meals ADD COLUMN IF NOT EXISTS carbs NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE meals ADD COLUMN IF NOT EXISTS fat NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE meals ADD COLUMN IF NOT EXISTS slot TEXT;   -- desayuno | almuerzo | cena | snack
+
+-- Mejor compra: precio objetivo (S/ por kg o L) y lista de compras.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS alert_price NUMERIC;
+CREATE TABLE IF NOT EXISTS shopping_items (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  product_id UUID REFERENCES products(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  qty        TEXT,                           -- "2 paquetes", "1 kg"…
+  done       BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Notificaciones push (una fila por navegador/celular suscrito).
+CREATE TABLE IF NOT EXISTS push_subs (
+  endpoint   TEXT PRIMARY KEY,
+  keys       JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

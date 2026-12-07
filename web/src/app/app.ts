@@ -17,7 +17,7 @@ import { ApiService } from './core/api.service';
 import { AuthService } from './core/auth.service';
 import { PasswordDialog } from './account/password-dialog';
 
-const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Salud y alimentación'], ['/productos', 'Productos y precios'], ['/comparar', 'Comparar'], ['/ejercicios', 'Ejercicios L5-S1'], ['/registrar/chat', 'Registrar escribiendo'], ['/registrar', 'Registrar']];
+const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Salud y alimentación'], ['/productos', 'Productos y precios'], ['/comparar', 'Comparar'], ['/ejercicios', 'Ejercicios L5-S1'], ['/registrar/chat', 'Registrar escribiendo'], ['/registrar', 'Registrar'], ['/progreso', 'Progreso']];
 
 @Component({
   selector: 'app-root',

@@ -21,8 +21,9 @@
     </div>
   </div>
   <button matButton="filled" class="wo-start" (click)="train()"><mat-icon>play_arrow</mat-icon>{{ p.done > 0 && p.done < p.total ? 'Continuar entrenamiento' : 'Entrenar ' + day().day }}</button>
-  <div class="row">
+  <div class="row wrap">
     <button matButton="tonal" (click)="openHist()"><mat-icon>history</mat-icon>Historial</button>
+    <a matButton="tonal" routerLink="/progreso"><mat-icon>trending_up</mat-icon>Progreso</a>
     <button matButton="outlined" (click)="resetDay()"><mat-icon>restart_alt</mat-icon>Reiniciar día</button>
   </div>
 

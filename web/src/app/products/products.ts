@@ -12,18 +12,19 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { ToastService } from '../core/toast.service';
-import { Product, perKg, proteinPerSol } from './models';
+import { Product, perKg, proteinPerSol, nutriScore, underTarget } from './models';
+import { Shopping } from './shopping';
 import { soles, shortDate } from '../core/util';
 
 interface Offer { id: string; product_id: string; product: string; brand: string | null; unit: string; price: number; qty: number | null; offer_note: string | null; date: string; valid_until: string | null; store: string | null; photo: string | null }
 
-@Component({ selector: 'app-products', imports: [FormsModule, RouterLink, MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatListModule, MatIconModule, MatChipsModule, MatCheckboxModule], templateUrl: './products.html' })
+@Component({ selector: 'app-products', imports: [Shopping, FormsModule, RouterLink, MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatListModule, MatIconModule, MatChipsModule, MatCheckboxModule], templateUrl: './products.html' })
 export class Products implements OnInit {
   private api = inject(ApiService);
   private router = inject(Router);
   private toast = inject(ToastService);
 
-  readonly tab = signal<'lista' | 'ofertas'>((sessionStorage.getItem('prod_tab') as any) || 'lista');
+  readonly tab = signal<'lista' | 'ofertas' | 'compras'>((sessionStorage.getItem('prod_tab') as any) || 'lista');
   readonly products = signal<Product[]>(this.api.cached<Product[]>('/api/products') || []);
   readonly offers = signal<Offer[]>(this.api.cached<Offer[]>('/api/offers') || []);
   readonly search = signal('');
@@ -32,7 +33,8 @@ export class Products implements OnInit {
   readonly compareMode = signal(false);
   readonly selected = signal<string[]>([]);
 
-  soles = soles; shortDate = shortDate; perKg = perKg; proteinPerSol = proteinPerSol;
+  soles = soles; shortDate = shortDate; perKg = perKg; proteinPerSol = proteinPerSol; nutriScore = nutriScore;
+  readonly targets = computed(() => this.products().filter(p => underTarget(p, p.last_price)));
 
   readonly categories = computed(() => [...new Set(this.products().map(p => p.category).filter(Boolean) as string[])].sort());
   readonly filtered = computed(() => {
@@ -51,7 +53,7 @@ export class Products implements OnInit {
     if (p) this.products.set(p);
     if (o) this.offers.set(o);
   }
-  setTab(t: 'lista' | 'ofertas') { this.tab.set(t); sessionStorage.setItem('prod_tab', t); }
+  setTab(t: 'lista' | 'ofertas' | 'compras') { this.tab.set(t); sessionStorage.setItem('prod_tab', t); }
 
   tap(p: Product) {
     if (!this.compareMode()) { this.router.navigate(['/productos', p.id]); return; }

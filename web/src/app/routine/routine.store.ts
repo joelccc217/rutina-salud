@@ -12,6 +12,18 @@ export interface LogEntry {
 
 export const SETS_URL = '/api/sets';
 
+/** Rango de repeticiones de "4 × 8-10" → [8, 10]. */
+export function repRangeOf(sets: string): [number, number] | null {
+  const m = String(sets).match(/×\s*(\d+)(?:\s*-\s*(\d+))?/);
+  return m ? [+m[1], m[2] ? +m[2] : +m[1]] : null;
+}
+/** 1RM estimado (Epley). Solo es fiable hasta ~12 repeticiones; se usa para comparar, no para cargar al máximo. */
+export const e1rm = (kg: number | null, reps: number | null) => (kg && reps ? kg * (1 + Math.min(reps, 15) / 30) : 0);
+
+export interface Session { date: string; sets: LogEntry[]; topKg: number; best1rm: number; volume: number }
+export interface Records { maxKg: number; best1rm: number; maxVolume: number; maxReps: number }
+export interface Advice { kg: number | null; text: string; up: boolean }
+
 /** Estado de las series registradas, compartido por la vista de rutina y el modo entrenamiento. */
 @Injectable({ providedIn: 'root' })
 export class RoutineStore {
@@ -69,6 +81,49 @@ export class RoutineStore {
     const w = this.log().filter(e => e.exId === id && hasVal(e.kg)).sort((a, b) => (a.t < b.t ? -1 : 1)).pop();
     return w ? w.kg : null;
   }
+  /** Sesiones pasadas y de hoy de un ejercicio, de la más antigua a la más reciente. */
+  sessions(id: string): Session[] {
+    const by = new Map<string, LogEntry[]>();
+    for (const e of this.log()) if (e.exId === id) (by.get(e.date) || by.set(e.date, []).get(e.date)!).push(e);
+    return [...by.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, sets]) => ({
+      date, sets: sets.sort((a, b) => a.set - b.set),
+      topKg: Math.max(0, ...sets.map(x => x.kg || 0)),
+      best1rm: Math.max(0, ...sets.map(x => e1rm(x.kg, x.reps))),
+      volume: sets.reduce((v, x) => v + (x.kg || 0) * (x.reps || 0), 0),
+    }));
+  }
+  records(id: string, exceptKey?: string): Records {
+    const es = this.log().filter(e => e.exId === id && e.k !== exceptKey);
+    const vol = new Map<string, number>();
+    es.forEach(e => vol.set(e.date, (vol.get(e.date) || 0) + (e.kg || 0) * (e.reps || 0)));
+    return {
+      maxKg: Math.max(0, ...es.map(e => e.kg || 0)),
+      best1rm: Math.max(0, ...es.map(e => e1rm(e.kg, e.reps))),
+      maxVolume: Math.max(0, ...vol.values()),
+      maxReps: Math.max(0, ...es.map(e => e.reps || 0)),
+    };
+  }
+  /** Doble progresión: si en la última sesión todas las series llegaron al tope del rango, sube el peso. */
+  advice(id: string): Advice | null {
+    const f = findItem(id); if (!f) return null;
+    const item = f.item, range = repRangeOf(item.sets), last = this.lastSession(id);
+    if (!range || !last || item.simple) return null;
+    const total = totalSets(item);
+    const sets = last.sets.filter(s => s.reps != null);
+    if (!sets.length) return null;
+    const kg = Math.max(0, ...sets.map(s => s.kg || 0)) || null;
+    const top = sets.filter(s => (s.kg || 0) === (kg || 0));
+    const allTop = sets.length >= total && top.every(s => (s.reps || 0) >= range[1]);
+    const below = top.some(s => (s.reps || 0) < range[0]);
+    const step = parseFloat(localStorage.getItem('fit_kg_step') || '') || 2.5;
+    if (item.bw || !kg) {
+      return allTop ? { kg: null, text: `Llegaste a ${range[1]} reps en todas: agrega 1–2 reps o un poco de carga.`, up: true } : null;
+    }
+    if (allTop) return { kg: +(kg + step).toFixed(2), text: `Hiciste ${range[1]}+ reps en todas las series con ${kg} kg: sube a ${+(kg + step).toFixed(2)} kg.`, up: true };
+    if (below) return { kg, text: `Quedaste debajo de ${range[0]} reps con ${kg} kg: mantén el peso y busca el rango.`, up: false };
+    return { kg, text: `Mantén ${kg} kg hasta hacer ${range[1]} reps en todas las series.`, up: false };
+  }
+
   /** Valores sugeridos para la serie n: lo ya guardado, la serie anterior de hoy o la sesión pasada. */
   suggest(id: string, n: number): { kg: number | null; reps: number | null } {
     const existing = this.entry(id, n);
@@ -78,8 +133,9 @@ export class RoutineStore {
     const lastSet = last && (last.sets[n - 1] || last.sets[last.sets.length - 1]);
     const src = prev || lastSet;
     const lw = this.lastWeight(id);
+    const adv = !prev ? this.advice(id) : null;
     return {
-      kg: src && hasVal(src.kg) ? src.kg : hasVal(lw) ? lw : null,
+      kg: adv?.up && adv.kg != null ? adv.kg : src && hasVal(src.kg) ? src.kg : hasVal(lw) ? lw : null,
       reps: src && hasVal(src.reps) ? src.reps : null,
     };
   }
@@ -92,9 +148,15 @@ export class RoutineStore {
       k, t: now.toISOString(), date: localDate(now), time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
       day: `${f.day.day} ${f.day.title}`, exId: id, ex: item.name, set: n, kg: data.kg, reps: data.reps,
     };
+    const before = this.records(id, k);
+    const hadHistory = this.log().some(e => e.exId === id && e.k !== k && e.date < entry.date);
     this.commit([...this.log().filter(e => e.k !== k), entry]);
     this.api.queue('PUT', SETS_URL, entry);
-    if (this.isComplete(f.day)) this.toast.say('¡Día completado!');
+    const pr = hadHistory && hasVal(data.kg) && hasVal(data.reps)
+      ? (data.kg! > before.maxKg ? `¡Récord de peso! ${fmtNum(data.kg!)} kg` : e1rm(data.kg, data.reps) > before.best1rm + 0.01 ? `¡Récord! ${fmtNum(data.kg!)}×${data.reps} (mejor 1RM estimado)` : '')
+      : '';
+    if (this.isComplete(f.day)) this.toast.say(pr ? pr + ' · ¡Día completado!' : '¡Día completado!');
+    else if (pr) this.toast.say(pr);
     if (startRest && item.rest > 0) {
       const tot = totalSets(item);
       this.timer.start(item.rest, `${item.num}. ${item.name}`, n < tot ? `Siguiente: serie ${n + 1} de ${tot}` : 'Ejercicio completo ✓ · pasa al siguiente');

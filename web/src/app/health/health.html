@@ -11,13 +11,19 @@
   <mat-card appearance="outlined">
     <mat-card-header>
       <mat-icon mat-card-avatar>egg_alt</mat-icon>
-      <mat-card-title>Proteína</mat-card-title>
-      <mat-card-subtitle>Meta {{ protGoal() }} g</mat-card-subtitle>
+      <mat-card-title>Comidas</mat-card-title>
+      <mat-card-subtitle>{{ round(protein()) }} g proteína · {{ round(kcal()) }} kcal</mat-card-subtitle>
     </mat-card-header>
     <mat-card-content>
-      <div class="big">{{ round(protein()) }} g</div>
-      <mat-progress-bar mode="determinate" [value]="pct(protein(), protGoal())" />
-      <p class="muted">{{ kcal() ? '≈ ' + round(kcal()) + ' kcal registradas' : 'Toca un botón para registrar lo que comiste.' }}</p>
+      @for (m of macros(); track m.label) {
+        @if (m.goal || m.label === 'Proteína') {
+          <div class="row" style="margin-top:10px"><span class="grow">{{ m.label }}</span><span class="num muted">{{ round(m.v) }} / {{ m.goal }} {{ m.unit }}</span></div>
+          <mat-progress-bar mode="determinate" [value]="pct(m.v, m.goal)" [attr.aria-label]="m.label" />
+        } @else if (m.v) {
+          <div class="row" style="margin-top:10px"><span class="grow">{{ m.label }}</span><span class="num muted">{{ round(m.v) }} {{ m.unit }}</span></div>
+        }
+      }
+      <p class="muted" style="margin:12px 0 4px">Botones rápidos</p>
       <mat-chip-set aria-label="Comidas rápidas">
         @for (x of presets(); track $index) {
           <mat-chip [highlighted]="editMode()" (click)="tapPreset($index)">
@@ -26,24 +32,38 @@
           </mat-chip>
         }
       </mat-chip-set>
-      @if (dayMeals().length) {
-        <mat-list>
-          @for (m of dayMeals(); track m.id) {
-            <mat-list-item>
-              <span matListItemTitle>{{ m.name }}</span>
-              <span matListItemLine class="num">{{ time(m.t) }} · {{ m.protein }} g prot{{ m.kcal ? ' · ' + round(m.kcal) + ' kcal' : '' }}</span>
-              <button matIconButton matListItemMeta (click)="removeMeal(m)" aria-label="Quitar"><mat-icon>delete</mat-icon></button>
-            </mat-list-item>
-          }
-        </mat-list>
+      @if (frequent().length && !editMode()) {
+        <p class="muted" style="margin:12px 0 4px">Frecuentes</p>
+        <mat-chip-set aria-label="Comidas frecuentes">
+          @for (m of frequent(); track m.id) { <mat-chip (click)="repeat(m)"><mat-icon matChipAvatar>history</mat-icon>{{ m.name }}</mat-chip> }
+        </mat-chip-set>
       }
+      @for (sl of bySlot(); track sl.key) {
+        @if (sl.meals.length) {
+          <div class="row" style="margin-top:12px">
+            <mat-icon>{{ sl.icon }}</mat-icon><span class="title-m grow">{{ sl.label }}</span>
+            <span class="muted num">{{ round(sl.protein) }} g · {{ round(sl.kcal) }} kcal</span>
+          </div>
+          <mat-list>
+            @for (m of sl.meals; track m.id) {
+              <mat-list-item>
+                <span matListItemTitle>{{ m.name }}</span>
+                <span matListItemLine class="num">{{ time(m.t) }} · {{ m.protein }} g prot{{ m.kcal ? ' · ' + round(m.kcal) + ' kcal' : '' }}{{ m.carbs ? ' · ' + round(m.carbs) + ' g carb' : '' }}{{ m.fat ? ' · ' + round(m.fat) + ' g grasa' : '' }}</span>
+                <button matIconButton matListItemMeta (click)="removeMeal(m)" aria-label="Quitar"><mat-icon>delete</mat-icon></button>
+              </mat-list-item>
+            }
+          </mat-list>
+        }
+      }
+      @if (!dayMeals().length) { <p class="muted" style="margin-top:12px">Toca un botón para registrar lo que comiste.</p> }
     </mat-card-content>
-    <mat-card-actions>
+    <mat-card-actions class="row wrap">
       @if (editMode()) {
         <button matButton="tonal" (click)="editMode.set(false)"><mat-icon>check</mat-icon>Listo</button>
         <span class="muted" style="margin-left:8px">Toca un botón para editarlo</span>
       } @else {
         <button matButton="tonal" (click)="openFood()"><mat-icon>add</mat-icon>Otra comida</button>
+        @if (!dayMeals().length && yesterdayMeals().length) { <button matButton (click)="repeatYesterday()"><mat-icon>content_copy</mat-icon>Repetir ayer</button> }
         <button matButton (click)="editMode.set(true)"><mat-icon>edit</mat-icon>Editar botones</button>
       }
     </mat-card-actions>
@@ -96,9 +116,13 @@
   <mat-card appearance="outlined">
     <mat-card-header>
       <mat-icon mat-card-avatar>insights</mat-icon>
-      <mat-card-title>Últimos 7 días</mat-card-title>
+      <mat-card-title>Tu semana</mat-card-title>
+      <mat-card-subtitle>Últimos 7 días</mat-card-subtitle>
     </mat-card-header>
     <mat-card-content>
+      <mat-chip-set aria-label="Rachas" style="margin-top:8px">
+        @for (st of streaks(); track st.icon) { <mat-chip disableRipple><mat-icon matChipAvatar>{{ st.icon }}</mat-icon>{{ st.n }} {{ st.s }}</mat-chip> }
+      </mat-chip-set>
       <div class="stats" style="margin-top:8px">
         @for (s of stats(); track $index) {
           <mat-card appearance="filled"><mat-card-content><div class="title-l num">{{ s.b }}</div><div class="muted">{{ s.s }}</div></mat-card-content></mat-card>
@@ -106,6 +130,8 @@
       </div>
     </mat-card-content>
   </mat-card>
+
+  <app-reminders />
 
   <mat-card appearance="outlined">
     <mat-card-header>
@@ -146,8 +172,15 @@
   <mat-form-field class="full" style="margin-top:8px"><mat-label>Nombre</mat-label><input matInput [(ngModel)]="food.name" placeholder="Ej. Pollo sancochado 150 g"></mat-form-field>
   <div class="grid2" style="margin-top:8px">
     <mat-form-field><mat-label>Proteína (g)</mat-label><input matInput inputmode="decimal" [(ngModel)]="food.protein"></mat-form-field>
-    <mat-form-field><mat-label>Calorías (opcional)</mat-label><input matInput inputmode="numeric" [(ngModel)]="food.kcal"></mat-form-field>
+    <mat-form-field><mat-label>Calorías</mat-label><input matInput inputmode="numeric" [(ngModel)]="food.kcal"></mat-form-field>
+    <mat-form-field><mat-label>Carbohidratos (g)</mat-label><input matInput inputmode="decimal" [(ngModel)]="food.carbs"></mat-form-field>
+    <mat-form-field><mat-label>Grasa (g)</mat-label><input matInput inputmode="decimal" [(ngModel)]="food.fat"></mat-form-field>
   </div>
+  @if (editingPreset() < 0) {
+    <mat-form-field class="full"><mat-label>Momento</mat-label>
+      <mat-select [(ngModel)]="food.slot">@for (sl of slots; track sl.key) { <mat-option [value]="sl.key">{{ sl.label }}</mat-option> }</mat-select>
+    </mat-form-field>
+  }
   @if (editingPreset() < 0) { <mat-checkbox [(ngModel)]="food.save">Guardar como botón rápido</mat-checkbox> }
   <div class="row" style="margin:12px 0 8px">
     @if (editingPreset() >= 0) { <button matButton="outlined" (click)="deletePreset()"><mat-icon>delete</mat-icon>Quitar botón</button> }
@@ -159,6 +192,12 @@
   <h2 class="title-m" style="margin:8px 0 12px">Metas diarias</h2>
   <mat-form-field class="full"><mat-label>Proteína (g/día)</mat-label><input matInput inputmode="numeric" [(ngModel)]="goalForm.protein"><mat-hint>{{ goalHint() }}</mat-hint></mat-form-field>
   <mat-form-field class="full" style="margin-top:12px"><mat-label>Agua (ml/día)</mat-label><input matInput inputmode="numeric" [(ngModel)]="goalForm.water"></mat-form-field>
+  <p class="muted" style="margin:12px 0 4px">Opcionales: déjalos vacíos si no quieres contar.</p>
+  <div class="grid2">
+    <mat-form-field><mat-label>Calorías (kcal)</mat-label><input matInput inputmode="numeric" [(ngModel)]="goalForm.kcal"></mat-form-field>
+    <mat-form-field><mat-label>Carbohidratos (g)</mat-label><input matInput inputmode="numeric" [(ngModel)]="goalForm.carbs"></mat-form-field>
+    <mat-form-field><mat-label>Grasa (g)</mat-label><input matInput inputmode="numeric" [(ngModel)]="goalForm.fat"></mat-form-field>
+  </div>
   <div class="row" style="margin:12px 0 8px">
     <button matButton="outlined" (click)="resetPresets()">Restaurar botones</button>
     <button matButton="filled" class="grow" style="height:48px" (click)="saveGoals()">Guardar</button>
