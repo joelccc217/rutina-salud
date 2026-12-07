@@ -77,42 +77,57 @@
 
             @if (s.total && !it.simple) {
               <div class="wo-input">
-                <div class="wo-sets" role="tablist" aria-label="Series">
-                  @for (k of setsOf(s); track k) {
-                    @let e = entry(s, k);
-                    @if (k === n) {
-                      <button matButton="filled" class="wo-set" (click)="pickSet(s, k)" [attr.aria-label]="'Serie ' + k + ' seleccionada'">{{ e ? fmt(e) : 'S' + k }}</button>
-                    } @else if (e) {
-                      <button matButton="tonal" class="wo-set" (click)="pickSet(s, k)" [attr.aria-label]="'Serie ' + k + ' hecha'">{{ fmt(e) }}</button>
-                    } @else {
-                      <button matButton="outlined" class="wo-set" (click)="pickSet(s, k)" [attr.aria-label]="'Serie ' + k">S{{ k }}</button>
+                <div class="wo-block">
+                  <div class="wo-label"><span>Serie</span><span class="muted">{{ n }} de {{ s.total }}</span></div>
+                  <div class="wo-sets" role="tablist" aria-label="Series">
+                    @for (k of setsOf(s); track k) {
+                      @let e = entry(s, k);
+                      @if (k === n) {
+                        <button matButton="filled" class="wo-set" (click)="pickSet(s, k)" [attr.aria-label]="'Serie ' + k + ' seleccionada'">{{ e ? fmt(e) : k }}</button>
+                      } @else if (e) {
+                        <button matButton="tonal" class="wo-set" (click)="pickSet(s, k)" [attr.aria-label]="'Serie ' + k + ' hecha: ' + fmt(e)">{{ fmt(e) }}</button>
+                      } @else {
+                        <button matButton="outlined" class="wo-set" (click)="pickSet(s, k)" [attr.aria-label]="'Serie ' + k">{{ k }}</button>
+                      }
                     }
-                  }
+                  </div>
                 </div>
-                <div class="wo-kg">
-                  <button matIconButton class="wo-step" (click)="stepKg(s, -1)" [attr.aria-label]="'Restar ' + kgStep() + ' kg'"><mat-icon>remove</mat-icon></button>
-                  <label class="wo-kg-val">
-                    <input inputmode="decimal" [ngModel]="dr.kg" (ngModelChange)="setKg(s, $event)" placeholder="0" [attr.aria-label]="it.bw ? 'Lastre o asistencia en kg' : 'Peso en kg'">
-                    <span class="muted">{{ it.bw ? 'kg extra' : 'kg' }}</span>
-                  </label>
-                  <button matIconButton class="wo-step" (click)="stepKg(s, 1)" [attr.aria-label]="'Sumar ' + kgStep() + ' kg'"><mat-icon>add</mat-icon></button>
+
+                <div class="wo-block">
+                  <div class="wo-label"><span>{{ it.bw ? 'Peso extra o asistencia (kg)' : 'Peso (kg)' }}</span>@if (last(s); as l) { <span class="muted">Última vez: {{ l }}</span> }</div>
+                  <div class="wo-kg">
+                    <button matIconButton class="wo-step" (click)="stepKg(s, -1)" [attr.aria-label]="'Restar ' + kgStep() + ' kg'"><mat-icon>remove</mat-icon></button>
+                    <label class="wo-kg-val">
+                      <input inputmode="decimal" [ngModel]="dr.kg" (ngModelChange)="setKg(s, $event)" placeholder="0" [attr.aria-label]="it.bw ? 'Lastre o asistencia en kg' : 'Peso en kg'">
+                      <span class="muted">kg</span>
+                    </label>
+                    <button matIconButton class="wo-step" (click)="stepKg(s, 1)" [attr.aria-label]="'Sumar ' + kgStep() + ' kg'"><mat-icon>add</mat-icon></button>
+                  </div>
+                  <div class="wo-steprow">
+                    <span class="muted">Cada toque en − / + cambia</span>
+                    <mat-button-toggle-group class="wo-steps" hideSingleSelectionIndicator [value]="kgStep()" (change)="setStep($event.value)" aria-label="Kilos que cambia cada toque">
+                      <mat-button-toggle [value]="1">1</mat-button-toggle>
+                      <mat-button-toggle [value]="2">2</mat-button-toggle>
+                      <mat-button-toggle [value]="2.5">2.5</mat-button-toggle>
+                      <mat-button-toggle [value]="5">5</mat-button-toggle>
+                    </mat-button-toggle-group>
+                    <span class="muted">kg</span>
+                  </div>
                 </div>
-                <mat-button-toggle-group class="wo-steps" hideSingleSelectionIndicator [value]="kgStep()" (change)="setStep($event.value)" aria-label="Incremento de peso">
-                  <mat-button-toggle [value]="1">±1</mat-button-toggle>
-                  <mat-button-toggle [value]="2">±2</mat-button-toggle>
-                  <mat-button-toggle [value]="2.5">±2.5</mat-button-toggle>
-                  <mat-button-toggle [value]="5">±5</mat-button-toggle>
-                </mat-button-toggle-group>
-                <div class="wo-reps" aria-label="Repeticiones">
-                  @for (r of repChoices(s); track r) {
-                    @if (dr.reps === r) {
-                      <button matButton="filled" class="wo-rep" (click)="setReps(s, r)">{{ r }}</button>
-                    } @else if (inRange(s, r)) {
-                      <button matButton="tonal" class="wo-rep" (click)="setReps(s, r)">{{ r }}</button>
-                    } @else {
-                      <button matButton="outlined" class="wo-rep" (click)="setReps(s, r)">{{ r }}</button>
+
+                <div class="wo-block">
+                  <div class="wo-label"><span>Repeticiones</span><span class="muted">Objetivo: {{ target(s) }}</span></div>
+                  <div class="wo-reps" aria-label="Repeticiones">
+                    @for (r of repChoices(s); track r) {
+                      @if (dr.reps === r) {
+                        <button matButton="filled" class="wo-rep" (click)="setReps(s, r)">{{ r }}</button>
+                      } @else if (inRange(s, r)) {
+                        <button matButton="tonal" class="wo-rep" (click)="setReps(s, r)">{{ r }}</button>
+                      } @else {
+                        <button matButton="outlined" class="wo-rep" (click)="setReps(s, r)">{{ r }}</button>
+                      }
                     }
-                  }
+                  </div>
                 </div>
                 <div class="row">
                   @if (entry(s, n)) {
@@ -120,7 +135,7 @@
                     <button matButton="filled" class="wo-save grow" (click)="save(s)"><mat-icon>check</mat-icon>Actualizar serie {{ n }}</button>
                   } @else {
                     <button matButton="filled" class="wo-save grow" (click)="save(s)">
-                      <mat-icon>check</mat-icon>Serie {{ n }} de {{ s.total }}{{ it.rest > 0 ? ' · descansar ' + it.rest + ' s' : '' }}
+                      <mat-icon>check</mat-icon>Guardar serie {{ n }}{{ it.rest > 0 ? ' y descansar ' + it.rest + ' s' : '' }}
                     </button>
                   }
                 </div>
