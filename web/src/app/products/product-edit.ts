@@ -20,7 +20,7 @@ import { SheetCtl } from '../core/sheet';
 import { Router } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { ToastService } from '../core/toast.service';
-import { Product, NUTRI_FIELDS, perKg, proteinPerSol, proteinPer100kcal } from './models';
+import { Product, NUTRI_FIELDS, perKg, proteinPerSol, proteinPer100kcal, nutriScore } from './models';
 import { localDate, parseNum, shrinkImage, soles, shortDate } from '../core/util';
 
 type Kind = 'frente' | 'etiqueta' | 'precio' | 'otro';
@@ -67,6 +67,29 @@ export class ProductEdit implements OnInit {
     return out;
   });
 
+  /** Nutri-Score con los valores del formulario (Open Food Facts o estimado). */
+  readonly ns = computed(() => {
+    const f = this.form(), n = (k: string) => parseNum(f[k]);
+    return nutriScore({ kcal: n('kcal'), sugar: n('sugar'), sat_fat: n('sat_fat'), sodium: n('sodium'), fiber: n('fiber'), protein: n('protein'), unit: f['unit'], nutriscore: f['nutriscore'] || null });
+  });
+  /** Historial de precio por kg/L (más antiguo → más reciente) y mejor precio por tienda. */
+  readonly history = computed(() => {
+    const ps = (this.product()?.prices || []).filter(p => p.qty).map(p => ({ date: p.date, v: perKg(p)!, store: p.store || 'Sin tienda', offer: p.is_offer }))
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
+    if (!ps.length) return null;
+    const vs = ps.map(p => p.v), mn = Math.min(...vs), mx = Math.max(...vs), k = mx - mn || 1;
+    const t0 = new Date(ps[0].date).getTime(), t1 = new Date(ps[ps.length - 1].date).getTime();
+    const pts = ps.map(p => ({ ...p, x: +(8 + ((new Date(p.date).getTime() - t0) / Math.max(1, t1 - t0)) * 284).toFixed(1), y: +(100 - ((p.v - mn) / k) * 88).toFixed(1) }));
+    const stores = new Map<string, { store: string; min: number; last: string; n: number }>();
+    for (const p of ps) {
+      const s = stores.get(p.store);
+      if (!s) stores.set(p.store, { store: p.store, min: p.v, last: p.date, n: 1 });
+      else { s.min = Math.min(s.min, p.v); s.last = p.date > s.last ? p.date : s.last; s.n++; }
+    }
+    const avg = vs.reduce((a, b) => a + b, 0) / vs.length;
+    return { pts, line: pts.map(p => `${p.x},${p.y}`).join(' '), mn, mx, avg, stores: [...stores.values()].sort((a, b) => a.min - b.min) };
+  });
+
   async ngOnInit() {
     this.api.get<{ name: string }[]>('/api/stores').then(s => this.stores.set(s.map(x => x.name))).catch(() => {});
     const all = this.api.cached<Product[]>('/api/products') || [];
@@ -78,7 +101,7 @@ export class ProductEdit implements OnInit {
     try {
       const p = await this.api.get<Product>('/api/products/' + this.id());
       this.product.set(p);
-      const f: Record<string, any> = { name: p.name, brand: p.brand || '', category: p.category || '', unit: p.unit, rating: p.rating || '', notes: p.notes || '', serving_g: p.serving_g ?? '', barcode: p.barcode || '', nutriscore: p.nutriscore || '' };
+      const f: Record<string, any> = { name: p.name, brand: p.brand || '', category: p.category || '', unit: p.unit, rating: p.rating || '', notes: p.notes || '', serving_g: p.serving_g ?? '', barcode: p.barcode || '', nutriscore: p.nutriscore || '', alert_price: p.alert_price ?? '' };
       NUTRI_FIELDS.forEach(x => (f[x.key] = p[x.key] ?? ''));
       this.form.set(f);
       this.showNutri.set(NUTRI_FIELDS.some(x => p[x.key] != null));
@@ -138,7 +161,7 @@ export class ProductEdit implements OnInit {
   /* ---------- Guardar producto ---------- */
   private body() {
     const f = this.form(), b: Record<string, any> = { ...f };
-    [...NUTRI_FIELDS.map(x => x.key as string), 'serving_g', 'rating'].forEach(k => (b[k] = parseNum(f[k])));
+    [...NUTRI_FIELDS.map(x => x.key as string), 'serving_g', 'rating', 'alert_price'].forEach(k => (b[k] = parseNum(f[k])));
     return b;
   }
   async save() {

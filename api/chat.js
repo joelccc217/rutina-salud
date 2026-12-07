@@ -142,7 +142,10 @@ module.exports = function register(api, h) {
     const s = await one(`SELECT avg(price / qty) AS avg, min(price / qty) AS min, count(*)::int AS n,
         (SELECT s.name FROM prices x LEFT JOIN stores s ON s.id = x.store_id WHERE x.product_id=$1 AND x.qty > 0 ORDER BY x.price / x.qty LIMIT 1) AS min_store
       FROM prices WHERE product_id=$1 AND qty > 0 AND date >= CURRENT_DATE - 365`, [pid]);
-    if (!s || !s.n) return "Primer precio de este producto.";
+    const target = (await one("SELECT alert_price FROM products WHERE id=$1", [pid]))?.alert_price;
+    const hit = target && price != null && qty ? (price / qty) * 1000 <= target : false;
+    const alertTxt = hit ? ` ¡Está por debajo de tu precio objetivo (S/ ${target.toFixed(2)}/kg-L)!` : "";
+    if (!s || !s.n) return "Primer precio de este producto." + alertTxt;
     if (price == null || !qty) return `Tienes ${s.n} precio${s.n > 1 ? "s" : ""} guardado${s.n > 1 ? "s" : ""}.`;
     const per = price / qty, diff = (per / s.avg - 1) * 100;
     const k = n => "S/ " + (n * 1000).toFixed(2);
@@ -150,7 +153,7 @@ module.exports = function register(api, h) {
       : `${Math.abs(diff).toFixed(0)}% ${diff < 0 ? "más barato" : "más caro"} que tu promedio (${k(s.avg)}/kg-L).`;
     if (per <= s.min + 1e-9) txt += " Es el mejor precio que has visto.";
     else txt += ` Tu mejor precio: ${k(s.min)}${s.min_store ? " en " + s.min_store : ""}.`;
-    return txt;
+    return txt + alertTxt;
   }
 
   /** Guarda un producto (nuevo o existente), sus fotos (desde la bandeja) y el precio. */
@@ -164,7 +167,7 @@ module.exports = function register(api, h) {
       // Producto existente: solo se actualizan los campos con valor (no se borra lo que ya tenías).
       const sets = [], vals = [];
       PRODUCT_COLS.forEach((col, i) => {
-        if (["rating", "notes"].includes(col) || v[i] === null || (col === "unit" && !it.unit)) return;
+        if (["rating", "notes", "alert_price"].includes(col) || v[i] === null || (col === "unit" && !it.unit)) return;
         vals.push(v[i]); sets.push(`${col}=$${vals.length}`);
       });
       if (sets.length) { vals.push(pid); await q(`UPDATE products SET ${sets.join(",")}, updated_at=now() WHERE id=$${vals.length}`, vals); }

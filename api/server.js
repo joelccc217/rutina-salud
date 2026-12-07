@@ -356,12 +356,12 @@ api.get("/products/:id", async (req, res) => {
                       LEFT JOIN product_photos ph ON ph.id = pr.photo_id WHERE pr.product_id=$1 ORDER BY pr.date DESC, pr.created_at DESC`, [p.id]);
   res.json(p);
 });
-const PRODUCT_COLS = ["name", "brand", "category", "unit", ...NUTRI, "rating", "notes", "barcode", "nutriscore"];
+const PRODUCT_COLS = ["name", "brand", "category", "unit", ...NUTRI, "rating", "notes", "barcode", "nutriscore", "alert_price"];
 const barcodeOrNull = v => { const s = String(v ?? "").replace(/\D/g, ""); return s.length >= 6 && s.length <= 14 ? s : null; };
 function productValues(b) {
   return [strOrNull(b.name, 120), strOrNull(b.brand, 80), strOrNull(b.category, 60), b.unit === "ml" ? "ml" : "g",
     ...NUTRI.map(k => numOrNull(b[k])), numOrNull(b.rating), strOrNull(b.notes, 2000),
-    barcodeOrNull(b.barcode), /^[a-e]$/i.test(b.nutriscore || "") ? b.nutriscore.toLowerCase() : null];
+    barcodeOrNull(b.barcode), /^[a-e]$/i.test(b.nutriscore || "") ? b.nutriscore.toLowerCase() : null, numOrNull(b.alert_price)];
 }
 api.post("/products", async (req, res) => {
   const v = productValues(req.body || {});
@@ -433,6 +433,9 @@ api.get("/offers", async (req, res) => {
 
 /* ---------- Chat de registro y código de barras ---------- */
 require("./chat")(api, { q, one, pool, UPLOADS, TZ, storeId, productValues, PRODUCT_COLS, numOrNull, strOrNull, barcodeOrNull, bad, UUID_RE, DATE_RE });
+
+/* ---------- Lista de compras ---------- */
+require("./shopping")(api, { q, one, TZ, bad, UUID_RE, strOrNull });
 
 app.use("/api", api);
 app.use("/api", (req, res) => res.status(404).json({ error: "no existe" }));

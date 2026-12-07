@@ -3,6 +3,7 @@
     <mat-button-toggle-group class="grow" hideSingleSelectionIndicator [value]="tab()" (change)="setTab($event.value)">
       <mat-button-toggle class="grow" value="lista">Productos ({{ products().length }})</mat-button-toggle>
       <mat-button-toggle class="grow" value="ofertas">Ofertas ({{ offers().length }})</mat-button-toggle>
+      <mat-button-toggle class="grow" value="compras">Compras</mat-button-toggle>
     </mat-button-toggle-group>
   </div>
 
@@ -44,7 +45,7 @@
           @if (p.photo) { <img matListItemAvatar class="thumb" [src]="'/uploads/' + p.photo" alt="" loading="lazy"> }
           @else { <mat-icon matListItemIcon>shopping_basket</mat-icon> }
           <span matListItemTitle>{{ p.name }}</span>
-          <span matListItemLine>{{ p.brand || '' }}{{ p.brand && p.category ? ' · ' : '' }}{{ p.category || '' }}{{ p.protein != null ? ' · ' + fmt(p.protein) + ' g prot' : '' }}</span>
+          <span matListItemLine>@if (nutriScore(p); as ns) { <b>{{ ns.grade }}</b>{{ ns.estimated ? '*' : '' }} · }{{ p.brand || '' }}{{ p.brand && p.category ? ' · ' : '' }}{{ p.category || '' }}{{ p.protein != null ? ' · ' + fmt(p.protein) + ' g prot' : '' }}</span>
           <span matListItemLine>
             @if (p.last_price?.is_offer) { <b>Oferta · </b> }
             @if (p.best_price; as b) { {{ soles(b.price) }}{{ b.store ? ' en ' + b.store : '' }}@if (perKg(b); as k) { · {{ soles(k) }}/{{ p.unit === 'ml' ? 'L' : 'kg' }} } } @else { Sin precio }
@@ -56,7 +57,22 @@
         <p class="muted">{{ products().length ? 'Nada coincide con la búsqueda.' : 'Aún no tienes productos. Toca «Producto» y toma una foto.' }}</p>
       }
     </mat-list>
+  } @else if (tab() === 'compras') {
+    <div class="narrow" style="display:flex;flex-direction:column;gap:8px"><app-shopping [products]="products()" /></div>
   } @else {
+    @if (targets().length) {
+      <h2 class="title-m">Bajo tu precio objetivo</h2>
+      <mat-list class="product-grid">
+        @for (p of targets(); track p.id) {
+          <mat-list-item [routerLink]="['/productos', p.id]" style="cursor:pointer;height:auto;padding:6px 0" lines="2">
+            <mat-icon matListItemIcon>notifications_active</mat-icon>
+            <span matListItemTitle>{{ p.name }}{{ p.brand ? ' · ' + p.brand : '' }}</span>
+            <span matListItemLine>{{ soles(p.last_price!.price) }}{{ p.last_price!.store ? ' en ' + p.last_price!.store : '' }} · {{ soles(perKg(p.last_price)) }}/{{ p.unit === 'ml' ? 'L' : 'kg' }} (objetivo {{ soles(p.alert_price!) }})</span>
+          </mat-list-item>
+        }
+      </mat-list>
+      <h2 class="title-m">Ofertas vigentes</h2>
+    }
     <mat-list class="product-grid">
       @for (o of offers(); track o.id) {
         <mat-list-item [routerLink]="['/productos', o.product_id]" style="cursor:pointer;height:auto;padding:6px 0" lines="3">

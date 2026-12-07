@@ -62,7 +62,11 @@
         <button matIconButton matSuffix (click)="scan()" aria-label="Escanear código"><mat-icon>barcode_scanner</mat-icon></button>
         <mat-hint>Escanéalo para traer la nutrición de Open Food Facts</mat-hint>
       </mat-form-field>
-      @if (form()['nutriscore']) { <p class="muted" style="margin:12px 0 0">Nutri-Score: <b>{{ form()['nutriscore'].toUpperCase() }}</b> (Open Food Facts)</p> }
+      <mat-form-field class="full" style="margin-top:16px"><mat-label>Precio objetivo</mat-label><span matTextPrefix>S/&nbsp;</span>
+        <input matInput inputmode="decimal" [ngModel]="form()['alert_price']" (ngModelChange)="set('alert_price', $event)"><span matTextSuffix>por {{ form()['unit'] === 'ml' ? 'litro' : 'kg' }}</span>
+        <mat-hint>Te aviso cuando registres un precio igual o menor</mat-hint>
+      </mat-form-field>
+      @if (ns(); as n) { <p class="muted" style="margin:16px 0 0">Nutri-Score: <b>{{ n.grade }}</b> {{ n.estimated ? '(estimado con la etiqueta; no incluye % de frutas y verduras)' : '(Open Food Facts)' }}</p> }
     </mat-card-content>
   </mat-card>
 
@@ -102,6 +106,31 @@
           <div class="stats" style="margin-top:8px">
             @for (m of metrics(); track m.s) { <mat-card appearance="filled"><mat-card-content><div class="title-l num">{{ m.b }}</div><div class="muted">{{ m.s }}</div></mat-card-content></mat-card> }
           </div>
+        </mat-card-content>
+      </mat-card>
+    }
+    @if (history(); as h) {
+      <mat-card appearance="outlined">
+        <mat-card-header><mat-icon mat-card-avatar>show_chart</mat-icon><mat-card-title>Historial de precio</mat-card-title>
+          <mat-card-subtitle>Por {{ form()['unit'] === 'ml' ? 'litro' : 'kg' }} · promedio {{ soles(h.avg) }}</mat-card-subtitle></mat-card-header>
+        <mat-card-content>
+          @if (h.pts.length > 1) {
+            <svg class="chart" viewBox="0 0 300 110" preserveAspectRatio="none" aria-label="Historial de precio">
+              <polyline [attr.points]="h.line" fill="none" stroke="var(--mat-sys-primary)" stroke-width="2" vector-effect="non-scaling-stroke" />
+              @for (p of h.pts; track $index) { <circle [attr.cx]="p.x" [attr.cy]="p.y" r="3" [attr.fill]="p.offer ? 'var(--mat-sys-tertiary)' : 'var(--mat-sys-primary)'" /> }
+              <text x="4" y="10" font-size="9" fill="currentColor" opacity=".55">{{ soles(h.mx) }}</text>
+              <text x="4" y="108" font-size="9" fill="currentColor" opacity=".55">{{ soles(h.mn) }}</text>
+            </svg>
+          }
+          <mat-list>
+            @for (st of h.stores; track st.store; let first = $first) {
+              <mat-list-item lines="2">
+                <mat-icon matListItemIcon>{{ first ? 'emoji_events' : 'storefront' }}</mat-icon>
+                <span matListItemTitle>{{ st.store }}</span>
+                <span matListItemLine>mejor {{ soles(st.min) }}/{{ form()['unit'] === 'ml' ? 'L' : 'kg' }} · {{ st.n }} registro{{ st.n > 1 ? 's' : '' }} · último {{ shortDate(st.last) }}</span>
+              </mat-list-item>
+            }
+          </mat-list>
         </mat-card-content>
       </mat-card>
     }
