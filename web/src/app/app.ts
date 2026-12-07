@@ -17,7 +17,7 @@ import { ApiService } from './core/api.service';
 import { AuthService } from './core/auth.service';
 import { PasswordDialog } from './account/password-dialog';
 
-const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Salud y alimentación'], ['/productos', 'Productos y precios'], ['/comparar', 'Comparar']];
+const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Salud y alimentación'], ['/productos', 'Productos y precios'], ['/comparar', 'Comparar'], ['/ejercicios', 'Ejercicios L5-S1']];
 
 @Component({
   selector: 'app-root',
@@ -28,6 +28,7 @@ const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Sal
         <div class="title-m" style="padding:20px 16px 8px">Rutina L5-S1</div>
         <mat-nav-list>
           <a mat-list-item routerLink="/rutina" routerLinkActive #s1="routerLinkActive" [activated]="s1.isActive"><mat-icon matListItemIcon>fitness_center</mat-icon><span matListItemTitle>Rutina</span></a>
+          <a mat-list-item routerLink="/ejercicios" routerLinkActive #s4="routerLinkActive" [activated]="s4.isActive"><mat-icon matListItemIcon>menu_book</mat-icon><span matListItemTitle>Ejercicios</span></a>
           <a mat-list-item routerLink="/salud" routerLinkActive #s2="routerLinkActive" [activated]="s2.isActive"><mat-icon matListItemIcon>restaurant</mat-icon><span matListItemTitle>Salud</span></a>
           <a mat-list-item routerLink="/productos" routerLinkActive #s3="routerLinkActive" [activated]="s3.isActive || isCompare()"><mat-icon matListItemIcon>shopping_cart</mat-icon><span matListItemTitle>Productos</span></a>
         </mat-nav-list>
@@ -56,8 +57,9 @@ const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Sal
     </mat-sidenav-container>
 
     @if (showNav() && !desktop()) {
-      <nav mat-tab-nav-bar class="bottom-nav" [tabPanel]="panel" mat-stretch-tabs="true">
+      <nav mat-tab-nav-bar class="bottom-nav" [tabPanel]="panel" mat-stretch-tabs="true" [disablePagination]="true">
         <a mat-tab-link routerLink="/rutina" routerLinkActive #r1="routerLinkActive" [active]="r1.isActive"><mat-icon>fitness_center</mat-icon>Rutina</a>
+        <a mat-tab-link routerLink="/ejercicios" routerLinkActive #r4="routerLinkActive" [active]="r4.isActive"><mat-icon>menu_book</mat-icon>Ejercicios</a>
         <a mat-tab-link routerLink="/salud" routerLinkActive #r2="routerLinkActive" [active]="r2.isActive"><mat-icon>restaurant</mat-icon>Salud</a>
         <a mat-tab-link routerLink="/productos" routerLinkActive #r3="routerLinkActive" [active]="r3.isActive || isCompare()"><mat-icon>shopping_cart</mat-icon>Productos</a>
       </nav>

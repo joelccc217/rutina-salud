@@ -85,6 +85,7 @@
     <mat-card-content>
       <div>{{ item.tip }}</div>
       @if (item.ref) { <div class="muted">Delavier · {{ item.ref }}</div> }
+      @if (exFor(item.id)) { <button matButton (click)="openTech(item.id)" style="margin-left:-12px"><mat-icon>photo_library</mat-icon>Ver técnica</button> }
       @if (lastLine(item); as ll) { <div class="muted num">{{ ll }}</div> }
       @if (total > 0) {
         <div class="set-buttons">

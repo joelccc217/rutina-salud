@@ -15,6 +15,7 @@ import { SheetCtl } from '../core/sheet';
 import { ApiService } from '../core/api.service';
 import { ToastService } from '../core/toast.service';
 import { localDate, addDays, pad, parseNum, uuid } from '../core/util';
+import { ActivityCard } from './activity';
 
 interface Meal { id: string; date: string; name: string; protein: number; kcal: number; grams?: number | null; productId?: string | null; t: string }
 interface Preset { n: string; p: number; k: number }
@@ -33,7 +34,7 @@ const DEFAULT_PRESETS: Preset[] = [
 ];
 const CACHE = 'health';
 
-@Component({ selector: 'app-health', imports: [FormsModule, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatChipsModule, MatListModule, MatCheckboxModule], templateUrl: './health.html' })
+@Component({ selector: 'app-health', imports: [ActivityCard, FormsModule, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatChipsModule, MatListModule, MatCheckboxModule], templateUrl: './health.html' })
 export class Health implements OnInit {
   private api = inject(ApiService);
   private toast = inject(ToastService);

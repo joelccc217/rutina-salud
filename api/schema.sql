@@ -106,3 +106,42 @@ CREATE TABLE IF NOT EXISTS users (
   last_login      TIMESTAMPTZ,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Actividad automática desde Health Connect (app Android "HC Webhook").
+-- Intervalos de pasos, distancia y calorías activas. key = id de Health Connect o tipo|inicio.
+CREATE TABLE IF NOT EXISTS activity_samples (
+  key        TEXT PRIMARY KEY,
+  type       TEXT NOT NULL,                  -- steps | distance | active_calories
+  start_time TIMESTAMPTZ NOT NULL,
+  end_time   TIMESTAMPTZ NOT NULL,
+  value      NUMERIC NOT NULL,               -- pasos, metros o kcal
+  source     TEXT,                           -- app que lo registró
+  hc_id      TEXT
+);
+CREATE INDEX IF NOT EXISTS activity_samples_type_start ON activity_samples (type, start_time);
+CREATE INDEX IF NOT EXISTS activity_samples_hc_id ON activity_samples (hc_id);
+
+-- Sesiones de ejercicio y de sueño.
+CREATE TABLE IF NOT EXISTS activity_sessions (
+  key        TEXT PRIMARY KEY,
+  kind       TEXT NOT NULL,                  -- exercise | sleep
+  type       TEXT,                           -- tipo de ejercicio de Health Connect
+  start_time TIMESTAMPTZ NOT NULL,
+  end_time   TIMESTAMPTZ NOT NULL,
+  duration_s INT,
+  steps      INT,
+  distance_m NUMERIC,
+  avg_hr     INT,
+  source     TEXT,
+  hc_id      TEXT
+);
+CREATE INDEX IF NOT EXISTS activity_sessions_start ON activity_sessions (start_time);
+CREATE INDEX IF NOT EXISTS activity_sessions_hc_id ON activity_sessions (hc_id);
+
+-- Biblioteca de ejercicios: video y notas propias por ejercicio.
+CREATE TABLE IF NOT EXISTS exercise_notes (
+  ex_id      TEXT PRIMARY KEY,
+  video_url  TEXT,
+  notes      TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

@@ -56,6 +56,19 @@ En el HTML viejo: *Historial → Respaldo* (descarga un JSON). En la app: *Rutin
 - Menú de cuenta: cambiar contraseña (cierra las sesiones en otros dispositivos), cerrar sesión en todos.
 - **¿Olvidaste la contraseña?** En Easypanel → Entorno pon `APP_PASSWORD=<nueva>` y `RESET_PASSWORD=1`, implementa, entra, y luego borra `RESET_PASSWORD`.
 
+### Pasos y actividad automáticos (Android)
+
+1. En Google Health / Fit activa compartir con **Health Connect**.
+2. Instala **HC Webhook** (Google Play, gratis, código abierto: github.com/mcnaveen/health-connect-webhook).
+3. En la app web: *Salud → Actividad → Conectar celular*. Copia la URL (`/api/hc/webhook`) y el token, y en HC Webhook agrega el webhook en formato JSON con el encabezado `x-api-key: <token>`.
+4. Tipos sugeridos: Pasos (resolución 15 min, «Count overlapping apps once»), Distancia, Calorías activas, Ejercicio, Sueño y Peso.
+
+Los días se agrupan en la zona `APP_TZ` (por defecto `America/Lima`).
+
+### Biblioteca de ejercicios
+
+*Ejercicios* lista solo ejercicios compatibles con L5-S1, con fotos de [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (dominio público, Unlicense) guardadas en `web/public/ex-img/`. Cada ficha permite guardar un enlace de YouTube propio y notas.
+
 ## Respaldos
 - Base de datos: en Easypanel, servicio Postgres → *Backups* (programa uno diario).
 - Fotos: volumen `data` de la app.
