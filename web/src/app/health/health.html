@@ -116,9 +116,13 @@
   <mat-card appearance="outlined">
     <mat-card-header>
       <mat-icon mat-card-avatar>insights</mat-icon>
-      <mat-card-title>Últimos 7 días</mat-card-title>
+      <mat-card-title>Tu semana</mat-card-title>
+      <mat-card-subtitle>Últimos 7 días</mat-card-subtitle>
     </mat-card-header>
     <mat-card-content>
+      <mat-chip-set aria-label="Rachas" style="margin-top:8px">
+        @for (st of streaks(); track st.icon) { <mat-chip disableRipple><mat-icon matChipAvatar>{{ st.icon }}</mat-icon>{{ st.n }} {{ st.s }}</mat-chip> }
+      </mat-chip-set>
       <div class="stats" style="margin-top:8px">
         @for (s of stats(); track $index) {
           <mat-card appearance="filled"><mat-card-content><div class="title-l num">{{ s.b }}</div><div class="muted">{{ s.s }}</div></mat-card-content></mat-card>
@@ -126,6 +130,8 @@
       </div>
     </mat-card-content>
   </mat-card>
+
+  <app-reminders />
 
   <mat-card appearance="outlined">
     <mat-card-header>

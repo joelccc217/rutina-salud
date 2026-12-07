@@ -180,3 +180,10 @@ CREATE TABLE IF NOT EXISTS shopping_items (
   done       BOOLEAN NOT NULL DEFAULT false,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Notificaciones push (una fila por navegador/celular suscrito).
+CREATE TABLE IF NOT EXISTS push_subs (
+  endpoint   TEXT PRIMARY KEY,
+  keys       JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

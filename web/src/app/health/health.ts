@@ -16,6 +16,7 @@ import { ApiService } from '../core/api.service';
 import { ToastService } from '../core/toast.service';
 import { localDate, addDays, pad, parseNum, uuid } from '../core/util';
 import { ActivityCard } from './activity';
+import { RemindersCard } from './reminders';
 
 type Slot = 'desayuno' | 'almuerzo' | 'snack' | 'cena';
 interface Meal { id: string; date: string; name: string; protein: number; kcal: number; carbs?: number; fat?: number; slot?: Slot | null; grams?: number | null; productId?: string | null; t: string }
@@ -46,7 +47,7 @@ const DEFAULT_PRESETS: Preset[] = [
 ];
 const CACHE = 'health';
 
-@Component({ selector: 'app-health', imports: [ActivityCard, FormsModule, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatChipsModule, MatListModule, MatCheckboxModule], templateUrl: './health.html' })
+@Component({ selector: 'app-health', imports: [ActivityCard, RemindersCard, FormsModule, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatChipsModule, MatListModule, MatCheckboxModule], templateUrl: './health.html' })
 export class Health implements OnInit {
   private api = inject(ApiService);
   private toast = inject(ToastService);
@@ -71,6 +72,7 @@ export class Health implements OnInit {
   readonly goalsOpen = signal(false);
   goalForm = { protein: '', water: '', kcal: '', carbs: '', fat: '' };
   readonly weightInput = signal('');
+  readonly weekly = signal<Record<string, number | null> | null>(this.api.cached('/api/weekly'));
 
   readonly today = localDate();
   readonly dayMeals = computed(() => this.meals().filter(m => m.date === this.day()));
@@ -129,6 +131,7 @@ export class Health implements OnInit {
       const d = await this.api.get<HealthData>('/api/health-data?from=' + addDays(this.today, -120));
       this.api.setCache(CACHE, d); this.apply(d);
     } catch { /* sin señal: usa copia */ }
+    this.api.getCached<Record<string, number | null>>('/api/weekly').then(w => w && this.weekly.set(w)).catch(() => {});
     const p = await this.api.getCached<ProductLite[]>('/api/products').catch(() => null);
     if (p) this.products.set(p);
   }
@@ -266,6 +269,30 @@ export class Health implements OnInit {
     return { pts, line: pts.map(p => `${p.x},${p.y}`).join(' '), mn: mn.toFixed(1), mx: mx.toFixed(1) };
   });
 
+  /* ---------- Rachas ---------- */
+  /** Días seguidos que cumplen la condición, contando desde hoy (o desde ayer si hoy aún no). */
+  private streak(ok: (d: string) => boolean) {
+    let d = ok(this.today) ? this.today : addDays(this.today, -1), n = 0;
+    while (ok(d) && n < 400) { n++; d = addDays(d, -1); }
+    return n;
+  }
+  readonly streaks = computed(() => {
+    const log = new Set((this.api.cached<{ date: string }[]>('/api/sets') || []).map(e => e.date));
+    const prot = new Map<string, number>();
+    this.meals().forEach(m => prot.set(m.date, (prot.get(m.date) || 0) + (m.protein || 0)));
+    return [
+      { icon: 'local_fire_department', n: this.streak(d => log.has(d)), s: 'días seguidos entrenando' },
+      { icon: 'egg_alt', n: this.streak(d => (prot.get(d) || 0) >= this.protGoal()), s: 'días con tu meta de proteína' },
+      { icon: 'water_drop', n: this.streak(d => (this.water()[d] || 0) >= this.waterGoal()), s: 'días con tu meta de agua' },
+    ];
+  });
+  /** Diferencia con la semana anterior, como texto. */
+  vs(a: number | null | undefined, b: number | null | undefined, unit = '', dec = 0) {
+    if (a == null || b == null) return '';
+    const d = a - b;
+    return ` · ${d >= 0 ? '+' : ''}${dec ? d.toFixed(dec) : Math.round(d)}${unit} vs. semana anterior`;
+  }
+
   /* ---------- Resumen 7 días ---------- */
   readonly stats = computed(() => {
     const days = Array.from({ length: 7 }, (_, i) => addDays(this.today, -i));
@@ -277,12 +304,15 @@ export class Health implements OnInit {
     const hitP = withFood.filter(d => protBy(d) >= this.protGoal()).length;
     const withWater = days.filter(d => this.water()[d]);
     const avgW = withWater.length ? Math.round(withWater.reduce((s, d) => s + this.water()[d], 0) / withWater.length) : 0;
-    return [
-      { b: `${new Set(wk.map(e => e.date)).size}/7`, s: `días entrenados · ${wk.length} series` },
-      { b: `${avgP} g`, s: `proteína promedio · meta cumplida ${hitP} d` },
+    const w = this.weekly() || {};
+    const out = [
+      { b: `${new Set(wk.map(e => e.date)).size}/7`, s: `días entrenados · ${wk.length} series${this.vs(new Set(wk.map(e => e.date)).size, w['train_prev'] as number, ' d')}` },
+      { b: `${avgP} g`, s: `proteína promedio · meta cumplida ${hitP} d${this.vs(avgP, w['protein_prev'] as number, ' g')}` },
       { b: `${avgW} ml`, s: 'agua promedio' },
-      { b: this.latestWeight() ? `${this.latestWeight()} kg` : '—', s: 'último peso' },
+      { b: w['weight'] != null ? `${w['weight']} kg` : this.latestWeight() ? `${this.latestWeight()} kg` : '—', s: w['weight'] != null ? `peso promedio${this.vs(w['weight'], w['weight_prev'], ' kg', 1)}` : 'último peso' },
     ];
+    if (w['steps'] != null) out.push({ b: (w['steps'] as number).toLocaleString('es-PE'), s: `pasos al día${this.vs(w['steps'], w['steps_prev'])}` });
+    return out;
   });
 
   /* ---------- Metas ---------- */

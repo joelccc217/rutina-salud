@@ -437,6 +437,9 @@ require("./chat")(api, { q, one, pool, UPLOADS, TZ, storeId, productValues, PROD
 /* ---------- Lista de compras ---------- */
 require("./shopping")(api, { q, one, TZ, bad, UUID_RE, strOrNull });
 
+/* ---------- Recordatorios push y resumen semanal ---------- */
+require("./push")(api, { q, one, TZ, bad });
+
 app.use("/api", api);
 app.use("/api", (req, res) => res.status(404).json({ error: "no existe" }));
 
