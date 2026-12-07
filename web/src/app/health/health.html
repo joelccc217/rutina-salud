@@ -5,6 +5,7 @@
     <button matIconButton (click)="moveDay(1)" [disabled]="day() >= today" aria-label="Día siguiente"><mat-icon>chevron_right</mat-icon></button>
   </div>
 
+  <div class="cards-2">
   <mat-card appearance="outlined">
     <mat-card-header>
       <mat-icon mat-card-avatar>egg_alt</mat-icon>
@@ -120,6 +121,7 @@
     </mat-card-content>
     <mat-card-actions><button matButton="tonal" (click)="openGoals()"><mat-icon>flag</mat-icon>Editar metas</button></mat-card-actions>
   </mat-card>
+  </div>
 </div>
 
 <ng-template #foodTpl>

@@ -1,4 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { map } from 'rxjs';
+import { MatSidenavModule } from '@angular/material/sidenav';
+import { MatListModule } from '@angular/material/list';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -16,29 +21,41 @@ const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Sal
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatToolbarModule, MatTabsModule, MatIconModule, MatButtonModule, MatMenuModule, MatProgressSpinnerModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatSidenavModule, MatListModule, MatToolbarModule, MatTabsModule, MatIconModule, MatButtonModule, MatMenuModule, MatProgressSpinnerModule],
   template: `
-    @if (showNav()) {
-      <mat-toolbar class="sticky">
-        <span>{{ title() }}</span>
-        <span class="spacer"></span>
-        @if (api.pending() > 0 || !api.online()) {
-          <mat-icon class="warn" [attr.aria-label]="'Sin conexión, ' + api.pending() + ' cambios por subir'">cloud_off</mat-icon>
-          <span class="muted" style="margin:0 8px 0 4px">{{ api.pending() }}</span>
+    <mat-sidenav-container class="shell" autosize>
+      <mat-sidenav class="side-nav" mode="side" [opened]="showNav() && desktop()" [disableClose]="true">
+        <div class="title-m" style="padding:20px 16px 8px">Rutina L5-S1</div>
+        <mat-nav-list>
+          <a mat-list-item routerLink="/rutina" routerLinkActive #s1="routerLinkActive" [activated]="s1.isActive"><mat-icon matListItemIcon>fitness_center</mat-icon><span matListItemTitle>Rutina</span></a>
+          <a mat-list-item routerLink="/salud" routerLinkActive #s2="routerLinkActive" [activated]="s2.isActive"><mat-icon matListItemIcon>restaurant</mat-icon><span matListItemTitle>Salud</span></a>
+          <a mat-list-item routerLink="/productos" routerLinkActive #s3="routerLinkActive" [activated]="s3.isActive || isCompare()"><mat-icon matListItemIcon>shopping_cart</mat-icon><span matListItemTitle>Productos</span></a>
+        </mat-nav-list>
+      </mat-sidenav>
+      <mat-sidenav-content>
+        @if (showNav()) {
+          <mat-toolbar class="sticky">
+            <span>{{ title() }}</span>
+            <span class="spacer"></span>
+            @if (api.pending() > 0 || !api.online()) {
+              <mat-icon class="warn" [attr.aria-label]="'Sin conexión, ' + api.pending() + ' cambios por subir'">cloud_off</mat-icon>
+              <span class="muted" style="margin:0 8px 0 4px">{{ api.pending() }}</span>
+            }
+            <button matIconButton [matMenuTriggerFor]="account" aria-label="Cuenta"><mat-icon>account_circle</mat-icon></button>
+            <mat-menu #account="matMenu">
+              <div class="muted" style="padding:8px 16px">Sesión: {{ auth.username() }}</div>
+              <button mat-menu-item (click)="changePassword()"><mat-icon>key</mat-icon>Cambiar contraseña</button>
+              <button mat-menu-item (click)="auth.logout(true)"><mat-icon>devices</mat-icon>Cerrar sesión en todos</button>
+              <button mat-menu-item (click)="auth.logout()"><mat-icon>logout</mat-icon>Cerrar sesión</button>
+            </mat-menu>
+          </mat-toolbar>
         }
-        <button matIconButton [matMenuTriggerFor]="account" aria-label="Cuenta"><mat-icon>account_circle</mat-icon></button>
-        <mat-menu #account="matMenu">
-          <div class="muted" style="padding:8px 16px">Sesión: {{ auth.username() }}</div>
-          <button mat-menu-item (click)="changePassword()"><mat-icon>key</mat-icon>Cambiar contraseña</button>
-          <button mat-menu-item (click)="auth.logout(true)"><mat-icon>devices</mat-icon>Cerrar sesión en todos</button>
-          <button mat-menu-item (click)="auth.logout()"><mat-icon>logout</mat-icon>Cerrar sesión</button>
-        </mat-menu>
-      </mat-toolbar>
-    }
 
-    <router-outlet />
+        <router-outlet />
+      </mat-sidenav-content>
+    </mat-sidenav-container>
 
-    @if (showNav()) {
+    @if (showNav() && !desktop()) {
       <nav mat-tab-nav-bar class="bottom-nav" [tabPanel]="panel" mat-stretch-tabs="true">
         <a mat-tab-link routerLink="/rutina" routerLinkActive #r1="routerLinkActive" [active]="r1.isActive"><mat-icon>fitness_center</mat-icon>Rutina</a>
         <a mat-tab-link routerLink="/salud" routerLinkActive #r2="routerLinkActive" [active]="r2.isActive"><mat-icon>restaurant</mat-icon>Salud</a>
@@ -84,9 +101,12 @@ export class App {
   readonly showNav = signal(false);
   readonly title = signal('');
   readonly isCompare = signal(false);
+  /** Pantalla grande (≥ 960 px): menú lateral y vistas en columnas. */
+  readonly desktop = toSignal(inject(BreakpointObserver).observe('(min-width: 960px)').pipe(map(r => r.matches)), { initialValue: window.innerWidth >= 960 });
   readonly ringSize = Math.min(window.innerWidth * 0.75, window.innerHeight * 0.42, 380);
 
   constructor() {
+    effect(() => document.body.classList.toggle('desktop', this.desktop()));
     inject(MatIconRegistry).setDefaultFontSetClass('material-symbols-outlined');
     this.router.events.subscribe(e => {
       if (!(e instanceof NavigationEnd)) return;
