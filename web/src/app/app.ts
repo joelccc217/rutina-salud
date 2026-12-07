@@ -17,7 +17,7 @@ import { ApiService } from './core/api.service';
 import { AuthService } from './core/auth.service';
 import { PasswordDialog } from './account/password-dialog';
 
-const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Salud y alimentación'], ['/productos', 'Productos y precios'], ['/comparar', 'Comparar'], ['/ejercicios', 'Ejercicios L5-S1'], ['/registrar', 'Registrar por chat']];
+const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Salud y alimentación'], ['/productos', 'Productos y precios'], ['/comparar', 'Comparar'], ['/ejercicios', 'Ejercicios L5-S1'], ['/registrar/chat', 'Registrar escribiendo'], ['/registrar', 'Registrar']];
 
 @Component({
   selector: 'app-root',
@@ -31,7 +31,7 @@ const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Sal
           <a mat-list-item routerLink="/ejercicios" routerLinkActive #s4="routerLinkActive" [activated]="s4.isActive"><mat-icon matListItemIcon>menu_book</mat-icon><span matListItemTitle>Ejercicios</span></a>
           <a mat-list-item routerLink="/salud" routerLinkActive #s2="routerLinkActive" [activated]="s2.isActive"><mat-icon matListItemIcon>restaurant</mat-icon><span matListItemTitle>Salud</span></a>
           <a mat-list-item routerLink="/productos" routerLinkActive #s3="routerLinkActive" [activated]="s3.isActive || isCompare()"><mat-icon matListItemIcon>shopping_cart</mat-icon><span matListItemTitle>Productos</span></a>
-          <a mat-list-item routerLink="/registrar" routerLinkActive #s5="routerLinkActive" [activated]="s5.isActive"><mat-icon matListItemIcon>chat</mat-icon><span matListItemTitle>Registrar</span></a>
+          <a mat-list-item routerLink="/registrar" routerLinkActive #s5="routerLinkActive" [activated]="s5.isActive"><mat-icon matListItemIcon>add_a_photo</mat-icon><span matListItemTitle>Registrar</span></a>
         </mat-nav-list>
       </mat-sidenav>
       <mat-sidenav-content>
@@ -63,7 +63,7 @@ const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Sal
         <a mat-tab-link routerLink="/ejercicios" routerLinkActive #r4="routerLinkActive" [active]="r4.isActive"><mat-icon>menu_book</mat-icon>Ejercicios</a>
         <a mat-tab-link routerLink="/salud" routerLinkActive #r2="routerLinkActive" [active]="r2.isActive"><mat-icon>restaurant</mat-icon>Salud</a>
         <a mat-tab-link routerLink="/productos" routerLinkActive #r3="routerLinkActive" [active]="r3.isActive || isCompare()"><mat-icon>shopping_cart</mat-icon>Productos</a>
-        <a mat-tab-link routerLink="/registrar" routerLinkActive #r5="routerLinkActive" [active]="r5.isActive"><mat-icon>chat</mat-icon>Registrar</a>
+        <a mat-tab-link routerLink="/registrar" routerLinkActive #r5="routerLinkActive" [active]="r5.isActive"><mat-icon>add_a_photo</mat-icon>Registrar</a>
       </nav>
       <mat-tab-nav-panel #panel></mat-tab-nav-panel>
     }

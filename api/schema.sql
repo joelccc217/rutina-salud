@@ -150,3 +150,18 @@ CREATE TABLE IF NOT EXISTS exercise_notes (
 ALTER TABLE products ADD COLUMN IF NOT EXISTS barcode TEXT;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS nutriscore TEXT;
 CREATE INDEX IF NOT EXISTS products_barcode ON products (barcode);
+
+-- Pendientes: fotos tomadas en la tienda para transcribir después (fotos en /data/uploads/inbox).
+CREATE TABLE IF NOT EXISTS captures (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  photos      JSONB NOT NULL DEFAULT '[]',   -- [{ file, kind: frente | etiqueta | precio | otro }]
+  store       TEXT,
+  price       NUMERIC,
+  qty         NUMERIC,
+  is_offer    BOOLEAN NOT NULL DEFAULT false,
+  offer_note  TEXT,
+  date        DATE,
+  valid_until DATE,
+  note        TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
