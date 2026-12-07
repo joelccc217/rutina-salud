@@ -166,6 +166,14 @@ export class Workout implements OnInit, OnDestroy {
     const lo = Math.max(1, r[0] - 2), hi = r[1] + 2;
     return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
   }
+  target(s: Slide) { const r = repRange(s.item!.sets); return r ? (r[0] === r[1] ? String(r[0]) : r[0] + '–' + r[1]) : ''; }
+  /** Resultado de la sesión anterior para esta serie, p. ej. «12 kg × 9». */
+  last(s: Slide) {
+    const l = this.store.lastSession(s.item!.id);
+    const e = l && (l.sets[this.setNo(s) - 1] || l.sets[l.sets.length - 1]);
+    if (!e) return '';
+    return hasVal(e.kg) && hasVal(e.reps) ? `${fmtNum(e.kg!)} kg × ${e.reps}` : this.store.fmtSet(e);
+  }
   inRange(s: Slide, n: number) { const r = repRange(s.item!.sets); return !!r && n >= r[0] && n <= r[1]; }
 
   save(s: Slide) {
