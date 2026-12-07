@@ -49,7 +49,7 @@
             @if (p.best_price; as b) { {{ soles(b.price) }}{{ b.store ? ' en ' + b.store : '' }}@if (perKg(b); as k) { · {{ soles(k) }}/{{ p.unit === 'ml' ? 'L' : 'kg' }} } } @else { Sin precio }
           </span>
           @if (compareMode()) { <mat-checkbox matListItemMeta [checked]="selected().includes(p.id)" (click)="$event.preventDefault()" /> }
-          @else { <mat-icon matListItemMeta>chevron_right</mat-icon> }
+          @else { <span matListItemMeta><mat-icon>chevron_right</mat-icon></span> }
         </mat-list-item>
       } @empty {
         <p class="muted">{{ products().length ? 'Nada coincide con la búsqueda.' : 'Aún no tienes productos. Toca «Producto» y toma una foto.' }}</p>
