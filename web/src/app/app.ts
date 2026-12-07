@@ -113,7 +113,7 @@ export class App {
     this.router.events.subscribe(e => {
       if (!(e instanceof NavigationEnd)) return;
       const url = e.urlAfterRedirects;
-      this.showNav.set(!url.startsWith('/login'));
+      this.showNav.set(!url.startsWith('/login') && !url.startsWith('/entrenar'));
       this.isCompare.set(url.startsWith('/comparar'));
       this.title.set(TITLES.find(([p]) => url.startsWith(p))?.[1] || '');
     });
