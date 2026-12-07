@@ -1,0 +1,153 @@
+@if (busy()) { <mat-progress-bar mode="indeterminate" class="sticky" /> }
+<div class="page">
+  <div class="row">
+    <span class="muted grow">
+      @if (ai() === true) { Lee fotos con IA. } @else if (ai() === false) { Modo sin IA: escribe el producto y el precio, o escanea el código. }
+    </span>
+    <button matIconButton (click)="clear()" aria-label="Borrar conversación" matTooltip="Borrar conversación"><mat-icon>delete_sweep</mat-icon></button>
+  </div>
+
+  <div class="msgs">
+    @for (m of msgs(); track $index) {
+      <div class="msg" [class.me]="m.from === 'me'" [class.bot]="m.from === 'bot'">
+        <mat-card [appearance]="m.from === 'me' ? 'filled' : 'outlined'">
+          <mat-card-content>
+            @if (m.text) { {{ m.text }} }
+            @if (m.photos?.length) { <div class="pics">@for (p of m.photos; track p) { <img [src]="p" alt=""> }</div> }
+            @if (m.link?.length) {
+              <div class="row wrap" style="margin-top:6px">
+                @for (l of m.link; track l.id) { <button matButton="tonal" (click)="open(l.id)"><mat-icon>open_in_new</mat-icon>{{ l.name }}</button> }
+              </div>
+            }
+          </mat-card-content>
+        </mat-card>
+      </div>
+    }
+  </div>
+
+  @if (draft().length) {
+    @if (missing().length) {
+      <mat-chip-set aria-label="Datos que faltan">
+        @for (q of missing(); track q) { <mat-chip>{{ q }}</mat-chip> }
+      </mat-chip-set>
+    }
+    @for (it of draft(); track $index; let i = $index) {
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-icon mat-card-avatar>{{ it.match_id ? 'inventory_2' : 'add_box' }}</mat-icon>
+          <mat-card-title>{{ it.match_id ? 'Producto existente' : 'Producto nuevo' }}</mat-card-title>
+          <mat-card-subtitle>Revisa y confirma{{ it.source ? ' · nutrición de ' + it.source : '' }}</mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content style="padding-top:12px">
+          @if (it.insight) { <div class="insight" style="margin-bottom:12px"><mat-icon>insights</mat-icon><span>{{ it.insight }}</span></div> }
+
+          <mat-form-field class="full">
+            <mat-label>Producto</mat-label>
+            <mat-select [value]="it.match_id" (selectionChange)="setMatch(i, $event.value)">
+              <mat-option [value]="null">+ Crear producto nuevo</mat-option>
+              @for (p of products(); track p.id) { <mat-option [value]="p.id">{{ p.name }}{{ p.brand ? ' · ' + p.brand : '' }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+          @if (!it.match_id) {
+            <mat-form-field class="full" style="margin-top:8px"><mat-label>Nombre</mat-label><input matInput [ngModel]="it.name" (ngModelChange)="upd(i, 'name', $event)"></mat-form-field>
+            <div class="grid2" style="margin-top:8px">
+              <mat-form-field><mat-label>Marca</mat-label><input matInput [ngModel]="it.brand" (ngModelChange)="upd(i, 'brand', $event)"></mat-form-field>
+              <mat-form-field><mat-label>Categoría</mat-label>
+                <input matInput [matAutocomplete]="cats" [ngModel]="it.category" (ngModelChange)="upd(i, 'category', $event)">
+                <mat-autocomplete #cats="matAutocomplete">@for (c of categories(); track c) { <mat-option [value]="c">{{ c }}</mat-option> }</mat-autocomplete>
+              </mat-form-field>
+            </div>
+            <mat-form-field class="full" style="margin-top:8px"><mat-label>Se mide en</mat-label>
+              <mat-select [value]="it.unit" (selectionChange)="upd(i, 'unit', $event.value)">
+                <mat-option value="g">gramos (sólido)</mat-option><mat-option value="ml">ml (líquido)</mat-option>
+              </mat-select>
+            </mat-form-field>
+          }
+
+          <div class="grid2" style="margin-top:8px">
+            <mat-form-field><mat-label>Precio</mat-label><span matTextPrefix>S/&nbsp;</span>
+              <input matInput inputmode="decimal" [ngModel]="it.price" (ngModelChange)="num(i, 'price', $event)"></mat-form-field>
+            <mat-form-field><mat-label>Contenido</mat-label>
+              <input matInput inputmode="decimal" [ngModel]="it.qty" (ngModelChange)="num(i, 'qty', $event)"><span matTextSuffix>{{ it.unit }}</span>
+              @if (perUnit(it); as pu) { <mat-hint>{{ pu }}</mat-hint> }
+            </mat-form-field>
+          </div>
+          <div class="grid2" style="margin-top:8px">
+            <mat-form-field><mat-label>Tienda</mat-label>
+              <input matInput [matAutocomplete]="st" [ngModel]="it.store" (ngModelChange)="upd(i, 'store', $event)">
+              <mat-autocomplete #st="matAutocomplete">@for (s of stores(); track s) { <mat-option [value]="s">{{ s }}</mat-option> }</mat-autocomplete>
+            </mat-form-field>
+            <mat-form-field><mat-label>Fecha</mat-label><input matInput type="date" [max]="today" [ngModel]="it.date" (ngModelChange)="upd(i, 'date', $event)"></mat-form-field>
+          </div>
+          <mat-checkbox [checked]="it.is_offer" (change)="upd(i, 'is_offer', $event.checked)">Es oferta</mat-checkbox>
+          @if (it.is_offer) {
+            <div class="grid2" style="margin-top:8px">
+              <mat-form-field><mat-label>Detalle</mat-label><input matInput [ngModel]="it.offer_note" (ngModelChange)="upd(i, 'offer_note', $event)" placeholder="2x1, -30%…"></mat-form-field>
+              <mat-form-field><mat-label>Válida hasta</mat-label><input matInput type="date" [ngModel]="it.valid_until" (ngModelChange)="upd(i, 'valid_until', $event)"></mat-form-field>
+            </div>
+          }
+
+          <mat-accordion>
+            <mat-expansion-panel [expanded]="hasNutri(it) && !it.match_id">
+              <mat-expansion-panel-header>
+                <mat-panel-title>Nutrición por 100 {{ it.unit }}</mat-panel-title>
+                <mat-panel-description>{{ hasNutri(it) ? (it.protein != null ? it.protein + ' g prot' : 'con datos') : 'sin datos' }}</mat-panel-description>
+              </mat-expansion-panel-header>
+              <div class="grid2">
+                @for (f of fields; track f.key) {
+                  <mat-form-field style="margin-bottom:8px"><mat-label>{{ f.label }} ({{ f.unit }})</mat-label>
+                    <input matInput inputmode="decimal" [ngModel]="$any(it)[f.key]" (ngModelChange)="num(i, $any(f.key), $event)"></mat-form-field>
+                }
+                <mat-form-field><mat-label>Porción ({{ it.unit }})</mat-label><input matInput inputmode="decimal" [ngModel]="it.serving_g" (ngModelChange)="num(i, 'serving_g', $event)"></mat-form-field>
+                <mat-form-field><mat-label>Código de barras</mat-label><input matInput inputmode="numeric" [ngModel]="it.barcode" (ngModelChange)="upd(i, 'barcode', $event)"></mat-form-field>
+              </div>
+            </mat-expansion-panel>
+          </mat-accordion>
+
+          @if (it.photos.length) {
+            <div class="item-photos" style="margin-top:12px">
+              @for (ph of it.photos; track ph.file) {
+                <div class="ph">
+                  <img [src]="'/uploads/chat/' + ph.file" alt="">
+                  <mat-select [value]="ph.kind" (selectionChange)="setKind(i, ph.file, $event.value)" aria-label="Tipo de foto">
+                    @for (k of kinds; track k[0]) { <mat-option [value]="k[0]">{{ k[1] }}</mat-option> }
+                  </mat-select>
+                  <button matButton (click)="dropPhoto(i, ph.file)">Quitar</button>
+                </div>
+              }
+            </div>
+          }
+        </mat-card-content>
+        @if (draft().length > 1) {
+          <mat-card-actions><button matButton (click)="dropItem(i)"><mat-icon>remove_circle</mat-icon>Quitar este producto</button></mat-card-actions>
+        }
+      </mat-card>
+    }
+    <div class="row">
+      <button matButton="outlined" (click)="cancel()" [disabled]="busy()">Descartar</button>
+      <button matButton="filled" class="grow" style="height:48px" (click)="save()" [disabled]="busy()">
+        <mat-icon>check</mat-icon>Guardar {{ draft().length > 1 ? draft().length + ' productos' : '' }}
+      </button>
+    </div>
+  }
+
+  <div class="composer">
+    @if (attach().length || uploading()) {
+      <div class="pics">
+        @for (a of attach(); track a.file) { <img [src]="a.url" alt="" (click)="unattach($index)" title="Quitar"> }
+        @if (uploading()) { <span class="muted">Subiendo…</span> }
+      </div>
+    }
+    <div class="row">
+      <button matIconButton (click)="fp.click()" aria-label="Adjuntar fotos" matTooltip="Fotos"><mat-icon>add_a_photo</mat-icon></button>
+      <button matIconButton (click)="scan()" aria-label="Escanear código de barras" matTooltip="Código de barras"><mat-icon>barcode_scanner</mat-icon></button>
+      <input #fp type="file" accept="image/*" multiple hidden (change)="pick($event)">
+      <mat-form-field class="grow" subscriptSizing="dynamic">
+        <textarea matInput rows="1" [(ngModel)]="text" (keydown.enter)="$event.preventDefault(); send()"
+          [placeholder]="draft().length ? 'Corrige algo: «el precio es 11.90»' : 'Producto, precio, tienda…'" cdkTextareaAutosize></textarea>
+      </mat-form-field>
+      <button matIconButton (click)="send()" [disabled]="busy() || uploading() > 0 || (!text.trim() && !attach().length)" aria-label="Enviar"><mat-icon>send</mat-icon></button>
+    </div>
+  </div>
+  <div #bottom></div>
+</div>

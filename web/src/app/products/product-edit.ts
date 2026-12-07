@@ -14,6 +14,8 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { MatDialog } from '@angular/material/dialog';
+import { scanBarcode } from '../core/barcode';
 import { SheetCtl } from '../core/sheet';
 import { Router } from '@angular/router';
 import { ApiService } from '../core/api.service';
@@ -32,6 +34,7 @@ export class ProductEdit implements OnInit {
   private router = inject(Router);
   private toast = inject(ToastService);
   private sheetCtl = new SheetCtl(inject(MatBottomSheet));
+  private dialog = inject(MatDialog);
   private priceTpl = viewChild.required<TemplateRef<unknown>>('priceTpl');
 
   readonly id = input<string>();               // de la ruta /productos/:id
@@ -75,13 +78,42 @@ export class ProductEdit implements OnInit {
     try {
       const p = await this.api.get<Product>('/api/products/' + this.id());
       this.product.set(p);
-      const f: Record<string, any> = { name: p.name, brand: p.brand || '', category: p.category || '', unit: p.unit, rating: p.rating || '', notes: p.notes || '', serving_g: p.serving_g ?? '' };
+      const f: Record<string, any> = { name: p.name, brand: p.brand || '', category: p.category || '', unit: p.unit, rating: p.rating || '', notes: p.notes || '', serving_g: p.serving_g ?? '', barcode: p.barcode || '', nutriscore: p.nutriscore || '' };
       NUTRI_FIELDS.forEach(x => (f[x.key] = p[x.key] ?? ''));
       this.form.set(f);
       this.showNutri.set(NUTRI_FIELDS.some(x => p[x.key] != null));
     } catch (e: any) { this.toast.say(e?.message || 'Sin conexión'); }
   }
   set(k: string, v: any) { this.form.update(f => ({ ...f, [k]: v })); }
+
+  /* ---------- Código de barras ---------- */
+  async scan() {
+    const code = await scanBarcode(this.dialog);
+    if (!code) return;
+    this.set('barcode', code);
+    await this.lookup(code);
+  }
+  async lookup(code = String(this.form()['barcode'] || '')) {
+    if (code.replace(/\D/g, '').length < 8) { this.toast.say('Código muy corto'); return; }
+    try {
+      const r = await this.api.get<{ mine: { id: string; name: string } | null; off: Record<string, any> | null }>('/api/barcode/' + code);
+      if (r.mine && r.mine.id !== this.id()) {
+        if (confirm(`Ya tienes «${r.mine.name}» con este código. ¿Abrirlo?`)) this.router.navigate(['/productos', r.mine.id]);
+        return;
+      }
+      if (!r.off) { this.toast.say('No está en Open Food Facts. Llena los datos de la etiqueta.'); return; }
+      const f = { ...this.form() };
+      let n = 0;
+      for (const k of ['name', 'brand', 'unit', 'serving_g', 'nutriscore', ...NUTRI_FIELDS.map(x => x.key as string)]) {
+        const v = r.off[k];
+        if (v != null && v !== '' && (f[k] === undefined || f[k] === null || f[k] === '' || (k === 'unit' && this.isNew()))) { f[k] = v; n++; }
+      }
+      this.form.set(f);
+      if (r.off['qty'] && this.isNew() && !this.firstPrice().qty) this.upd('first', 'qty', String(r.off['qty']));
+      this.showNutri.set(true);
+      this.toast.say(n ? `${n} datos de Open Food Facts` : 'Open Food Facts no tenía datos nuevos');
+    } catch (e: any) { this.toast.say(e?.message || 'Sin conexión'); }
+  }
 
   /* ---------- Fotos ---------- */
   async pick(ev: Event, kind: Kind) {

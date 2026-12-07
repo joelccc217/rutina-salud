@@ -3,7 +3,7 @@ export interface Product {
   id: string; name: string; brand: string | null; category: string | null; unit: 'g' | 'ml';
   kcal: number | null; protein: number | null; carbs: number | null; sugar: number | null; fat: number | null;
   sat_fat: number | null; fiber: number | null; sodium: number | null; serving_g: number | null;
-  rating: number | null; notes: string | null; photo: string | null;
+  rating: number | null; notes: string | null; photo: string | null; barcode?: string | null; nutriscore?: string | null;
   last_price: PriceLite | null; best_price: PriceLite | null;
   photos?: { id: string; kind: string; file: string }[];
   prices?: (PriceLite & { id: string; photo: string | null })[];

@@ -327,6 +327,8 @@ api.get("/stores", async (req, res) => res.json(await q("SELECT id, name FROM st
 async function storeId(name) {
   const n = strOrNull(name, 80);
   if (!n) return null;
+  const same = await one("SELECT id FROM stores WHERE lower(name)=lower($1)", [n]);
+  if (same) return same.id;
   const r = await one("INSERT INTO stores (name) VALUES ($1) ON CONFLICT (name) DO UPDATE SET name=EXCLUDED.name RETURNING id", [n]);
   return r.id;
 }
@@ -352,21 +354,24 @@ api.get("/products/:id", async (req, res) => {
                       LEFT JOIN product_photos ph ON ph.id = pr.photo_id WHERE pr.product_id=$1 ORDER BY pr.date DESC, pr.created_at DESC`, [p.id]);
   res.json(p);
 });
+const PRODUCT_COLS = ["name", "brand", "category", "unit", ...NUTRI, "rating", "notes", "barcode", "nutriscore"];
+const barcodeOrNull = v => { const s = String(v ?? "").replace(/\D/g, ""); return s.length >= 6 && s.length <= 14 ? s : null; };
 function productValues(b) {
   return [strOrNull(b.name, 120), strOrNull(b.brand, 80), strOrNull(b.category, 60), b.unit === "ml" ? "ml" : "g",
-    ...NUTRI.map(k => numOrNull(b[k])), numOrNull(b.rating), strOrNull(b.notes, 2000)];
+    ...NUTRI.map(k => numOrNull(b[k])), numOrNull(b.rating), strOrNull(b.notes, 2000),
+    barcodeOrNull(b.barcode), /^[a-e]$/i.test(b.nutriscore || "") ? b.nutriscore.toLowerCase() : null];
 }
 api.post("/products", async (req, res) => {
   const v = productValues(req.body || {});
   if (!v[0]) return bad(res, "Falta el nombre");
-  const r = await one(`INSERT INTO products (name, brand, category, unit, ${NUTRI.join(",")}, rating, notes)
+  const r = await one(`INSERT INTO products (${PRODUCT_COLS.join(",")})
                        VALUES (${v.map((_, i) => "$" + (i + 1)).join(",")}) RETURNING id`, v);
   res.json(r);
 });
 api.put("/products/:id", async (req, res) => {
   const v = productValues(req.body || {});
   if (!UUID_RE.test(req.params.id) || !v[0]) return bad(res, "Falta el nombre");
-  const cols = ["name", "brand", "category", "unit", ...NUTRI, "rating", "notes"];
+  const cols = PRODUCT_COLS;
   await q(`UPDATE products SET ${cols.map((c, i) => `${c}=$${i + 1}`).join(",")}, updated_at=now() WHERE id=$${cols.length + 1}`, [...v, req.params.id]);
   res.json({ ok: true });
 });
@@ -423,6 +428,9 @@ api.get("/offers", async (req, res) => {
     WHERE pr.is_offer AND (pr.valid_until >= CURRENT_DATE OR (pr.valid_until IS NULL AND pr.date >= CURRENT_DATE - 21))
     ORDER BY pr.date DESC`));
 });
+
+/* ---------- Chat de registro y código de barras ---------- */
+require("./chat")(api, { q, one, pool, UPLOADS, TZ, storeId, productValues, PRODUCT_COLS, numOrNull, strOrNull, barcodeOrNull, bad, UUID_RE, DATE_RE });
 
 app.use("/api", api);
 app.use("/api", (req, res) => res.status(404).json({ error: "no existe" }));

@@ -145,3 +145,8 @@ CREATE TABLE IF NOT EXISTS exercise_notes (
   notes      TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Código de barras y Nutri-Score (de Open Food Facts cuando existe).
+ALTER TABLE products ADD COLUMN IF NOT EXISTS barcode TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS nutriscore TEXT;
+CREATE INDEX IF NOT EXISTS products_barcode ON products (barcode);

@@ -15,6 +15,7 @@ export const routes: Routes = [
       { path: 'productos', loadComponent: () => import('./products/products').then(m => m.Products) },
       { path: 'productos/:id', loadComponent: () => import('./products/product-edit').then(m => m.ProductEdit) },
       { path: 'ejercicios', loadComponent: () => import('./exercises/exercises').then(m => m.Exercises) },
+      { path: 'registrar', loadComponent: () => import('./chat/chat').then(m => m.Chat) },
       { path: 'comparar', loadComponent: () => import('./products/compare').then(m => m.Compare) },
     ],
   },

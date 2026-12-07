@@ -42,6 +42,11 @@ Configuración (una vez):
 
 No actives también el *Auto Deploy* de Easypanel, o se desplegará dos veces por cada cambio.
 
+### Chat de registro (IA opcional)
+La pestaña **Registrar** convierte texto, fotos (frente, etiqueta, precio) y códigos de barras en un producto con su precio u oferta. Siempre muestra una tarjeta para revisar y nada se guarda hasta tocar *Guardar*.
+- **Con IA** (lee fotos): crea una API key en [console.anthropic.com](https://console.anthropic.com) (cuenta aparte de claude.ai, con créditos prepagados) y en Easypanel → `app` → Entorno agrega `ANTHROPIC_API_KEY=<tu key>`. Usa Claude Haiku 5.5 (unos US$0.001 por registro con fotos). Para otro modelo: `AI_MODEL=claude-sonnet-5-5`.
+- **Sin key**: funciona igual con frases simples («avena Quaker 900 g 11.50 Tottus oferta») y con el escáner de código de barras, que trae la nutrición de Open Food Facts.
+
 ### Instalar en el celular
 Abre el dominio, entra con la contraseña y:
 - **Android (Chrome)**: menú ⋮ → *Instalar app*.

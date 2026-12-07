@@ -57,6 +57,12 @@
         </mat-form-field>
         <mat-form-field><mat-label>Tu porción ({{ form()['unit'] }})</mat-label><input matInput inputmode="decimal" [ngModel]="form()['serving_g']" (ngModelChange)="set('serving_g', $event)" placeholder="Ej. 170"></mat-form-field>
       </div>
+      <mat-form-field class="full" style="margin-top:8px"><mat-label>Código de barras</mat-label>
+        <input matInput inputmode="numeric" [ngModel]="form()['barcode']" (ngModelChange)="set('barcode', $event)" (keydown.enter)="lookup()">
+        <button matIconButton matSuffix (click)="scan()" aria-label="Escanear código"><mat-icon>barcode_scanner</mat-icon></button>
+        <mat-hint>Escanéalo para traer la nutrición de Open Food Facts</mat-hint>
+      </mat-form-field>
+      @if (form()['nutriscore']) { <p class="muted" style="margin:12px 0 0">Nutri-Score: <b>{{ form()['nutriscore'].toUpperCase() }}</b> (Open Food Facts)</p> }
     </mat-card-content>
   </mat-card>
 
