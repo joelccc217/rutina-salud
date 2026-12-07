@@ -165,3 +165,7 @@ CREATE TABLE IF NOT EXISTS captures (
   note        TEXT,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Diario de comidas: macros y momento del día.
+ALTER TABLE meals ADD COLUMN IF NOT EXISTS carbs NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE meals ADD COLUMN IF NOT EXISTS fat NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE meals ADD COLUMN IF NOT EXISTS slot TEXT;   -- desayuno | almuerzo | cena | snack

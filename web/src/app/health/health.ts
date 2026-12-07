@@ -17,20 +17,32 @@ import { ToastService } from '../core/toast.service';
 import { localDate, addDays, pad, parseNum, uuid } from '../core/util';
 import { ActivityCard } from './activity';
 
-interface Meal { id: string; date: string; name: string; protein: number; kcal: number; grams?: number | null; productId?: string | null; t: string }
-interface Preset { n: string; p: number; k: number }
-interface Goals { protein?: number; water?: number }
+type Slot = 'desayuno' | 'almuerzo' | 'snack' | 'cena';
+interface Meal { id: string; date: string; name: string; protein: number; kcal: number; carbs?: number; fat?: number; slot?: Slot | null; grams?: number | null; productId?: string | null; t: string }
+interface Preset { n: string; p: number; k: number; c?: number; f?: number }
+interface Goals { protein?: number; water?: number; kcal?: number; carbs?: number; fat?: number }
 interface HealthData { meals: Meal[]; water: { date: string; ml: number }[]; weight: { date: string; kg: number }[]; settings: { presets?: Preset[]; goals?: Goals } }
-interface ProductLite { id: string; name: string; brand: string | null; protein: number | null; kcal: number | null; serving_g: number | null; unit: string }
+interface ProductLite { id: string; name: string; brand: string | null; protein: number | null; kcal: number | null; carbs: number | null; fat: number | null; serving_g: number | null; unit: string }
+export const SLOTS: { key: Slot; label: string; icon: string }[] = [
+  { key: 'desayuno', label: 'Desayuno', icon: 'bakery_dining' },
+  { key: 'almuerzo', label: 'Almuerzo', icon: 'lunch_dining' },
+  { key: 'snack', label: 'Snacks', icon: 'nutrition' },
+  { key: 'cena', label: 'Cena', icon: 'dinner_dining' },
+];
+/** Momento del día según la hora (entrenas 6–7 am: lo de antes de las 10:30 cuenta como desayuno). */
+export function slotFor(d: Date = new Date()): Slot {
+  const h = d.getHours() + d.getMinutes() / 60;
+  return h < 10.5 ? 'desayuno' : h < 15.5 ? 'almuerzo' : h < 18.5 ? 'snack' : 'cena';
+}
 
 // Valores aproximados por porción (editables desde la app).
 const DEFAULT_PRESETS: Preset[] = [
-  { n: 'Pollo sancochado 150 g', p: 46, k: 240 },
-  { n: 'Lechuga (porción)', p: 1, k: 10 },
-  { n: 'Yogur griego 170 g', p: 17, k: 120 },
-  { n: 'Avena 40 g', p: 5, k: 150 },
-  { n: 'Fruta congelada 150 g', p: 1, k: 75 },
-  { n: 'Huevo', p: 6, k: 70 },
+  { n: 'Pollo sancochado 150 g', p: 46, k: 240, c: 0, f: 5 },
+  { n: 'Lechuga (porción)', p: 1, k: 10, c: 2, f: 0 },
+  { n: 'Yogur griego 170 g', p: 17, k: 120, c: 6, f: 3 },
+  { n: 'Avena 40 g', p: 5, k: 150, c: 27, f: 3 },
+  { n: 'Fruta congelada 150 g', p: 1, k: 75, c: 18, f: 0 },
+  { n: 'Huevo', p: 6, k: 70, c: 0, f: 5 },
 ];
 const CACHE = 'health';
 
@@ -53,17 +65,47 @@ export class Health implements OnInit {
 
   // Hoja de comida
   readonly foodOpen = signal(false);
-  food = { name: '', protein: '', kcal: '', save: false, productId: '', grams: '' };
+  food = { name: '', protein: '', kcal: '', carbs: '', fat: '', slot: slotFor() as Slot, save: false, productId: '', grams: '' };
   readonly editingPreset = signal(-1);
   // Hoja de metas
   readonly goalsOpen = signal(false);
-  goalForm = { protein: '', water: '' };
+  goalForm = { protein: '', water: '', kcal: '', carbs: '', fat: '' };
   readonly weightInput = signal('');
 
   readonly today = localDate();
   readonly dayMeals = computed(() => this.meals().filter(m => m.date === this.day()));
   readonly protein = computed(() => this.dayMeals().reduce((s, m) => s + (m.protein || 0), 0));
   readonly kcal = computed(() => this.dayMeals().reduce((s, m) => s + (m.kcal || 0), 0));
+  readonly carbs = computed(() => this.dayMeals().reduce((s, m) => s + (m.carbs || 0), 0));
+  readonly fat = computed(() => this.dayMeals().reduce((s, m) => s + (m.fat || 0), 0));
+  readonly slots = SLOTS;
+  /** Comidas del día agrupadas por momento (las antiguas sin momento se ubican por la hora). */
+  readonly bySlot = computed(() => SLOTS.map(sl => {
+    const ms = this.dayMeals().filter(m => (m.slot || slotFor(new Date(m.t))) === sl.key);
+    return { ...sl, meals: ms, kcal: ms.reduce((s, m) => s + (m.kcal || 0), 0), protein: ms.reduce((s, m) => s + (m.protein || 0), 0) };
+  }));
+  /** Barras de macros: solo las que tienen meta, más proteína siempre. */
+  readonly macros = computed(() => {
+    const g = this.goals();
+    return [
+      { label: 'Calorías', v: this.kcal(), goal: g.kcal || 0, unit: 'kcal' },
+      { label: 'Proteína', v: this.protein(), goal: this.protGoal(), unit: 'g' },
+      { label: 'Carbohidratos', v: this.carbs(), goal: g.carbs || 0, unit: 'g' },
+      { label: 'Grasa', v: this.fat(), goal: g.fat || 0, unit: 'g' },
+    ];
+  });
+  /** Lo que más comes (últimos 30 días) y aún no es botón rápido. */
+  readonly frequent = computed(() => {
+    const from = addDays(this.today, -30), names = new Set(this.presets().map(p => p.n.toLowerCase()));
+    const count = new Map<string, { m: Meal; n: number }>();
+    for (const m of this.meals()) {
+      if (m.date < from || names.has(m.name.toLowerCase())) continue;
+      const k = m.name.toLowerCase(), c = count.get(k);
+      if (c) { c.n++; if (m.t > c.m.t) c.m = m; } else count.set(k, { m, n: 1 });
+    }
+    return [...count.values()].filter(x => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 6).map(x => x.m);
+  });
+  readonly yesterdayMeals = computed(() => this.meals().filter(m => m.date === addDays(this.day(), -1)));
   readonly latestWeight = computed(() => { const ks = Object.keys(this.weight()).sort(); return ks.length ? this.weight()[ks[ks.length - 1]] : null; });
   readonly protGoal = computed(() => this.goals().protein || (this.latestWeight() ? Math.round(this.latestWeight()! * 1.6) : 120));
   readonly waterGoal = computed(() => this.goals().water || 2500);
@@ -116,30 +158,39 @@ export class Health implements OnInit {
   time(t: string) { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 
   /* ---------- Comidas ---------- */
-  private addMeal(m: Omit<Meal, 'id' | 'date' | 't'>) {
-    const meal: Meal = { ...m, id: uuid(), date: this.day(), t: new Date().toISOString() };
+  private addMeal(m: Omit<Meal, 'id' | 'date' | 't'>, quiet = false) {
+    const meal: Meal = { slot: slotFor(), ...m, id: uuid(), date: this.day(), t: new Date().toISOString() };
     this.meals.update(x => [...x, meal]); this.saveCache();
     this.api.queue('PUT', '/api/meals/' + meal.id, meal);
-    this.toast.say(`+ ${Math.round(meal.protein)} g proteína`);
+    if (!quiet) this.toast.say(`+ ${Math.round(meal.protein)} g proteína`);
+  }
+  repeat(m: Meal) { this.addMeal({ name: m.name, protein: m.protein, kcal: m.kcal, carbs: m.carbs || 0, fat: m.fat || 0, grams: m.grams ?? null, productId: m.productId ?? null }); }
+  /** Copia las comidas de ayer al día que estás viendo, en su mismo momento del día. */
+  repeatYesterday() {
+    const ms = this.yesterdayMeals();
+    if (!ms.length) return;
+    ms.forEach(m => this.addMeal({ name: m.name, protein: m.protein, kcal: m.kcal, carbs: m.carbs || 0, fat: m.fat || 0, slot: m.slot || slotFor(new Date(m.t)), grams: m.grams ?? null, productId: m.productId ?? null }, true));
+    this.toast.say(`${ms.length} comidas copiadas de ayer`);
   }
   tapPreset(i: number) {
     if (this.editMode()) return this.editPreset(i);
     const x = this.presets()[i];
-    this.addMeal({ name: x.n, protein: x.p, kcal: x.k || 0 });
+    this.addMeal({ name: x.n, protein: x.p, kcal: x.k || 0, carbs: x.c || 0, fat: x.f || 0 });
   }
   removeMeal(m: Meal) {
     this.meals.update(x => x.filter(y => y.id !== m.id)); this.saveCache();
     this.api.queue('DELETE', '/api/meals/' + m.id);
   }
-  openFood() {
+  openFood(slot: Slot = slotFor()) {
     this.editingPreset.set(-1);
-    this.food = { name: '', protein: '', kcal: '', save: false, productId: '', grams: '' };
+    this.food = { name: '', protein: '', kcal: '', carbs: '', fat: '', slot, save: false, productId: '', grams: '' };
     this.showFood();
   }
   editPreset(i: number) {
     const x = this.presets()[i];
     this.editingPreset.set(i);
-    this.food = { name: x.n, protein: String(x.p), kcal: x.k ? String(x.k) : '', save: false, productId: '', grams: '' };
+    const st = (v?: number) => (v ? String(v) : '');
+    this.food = { name: x.n, protein: String(x.p), kcal: st(x.k), carbs: st(x.c), fat: st(x.f), slot: slotFor(), save: false, productId: '', grams: '' };
     this.showFood();
   }
   private showFood() { this.foodOpen.set(true); this.sheetCtl.open(this.foodTpl(), () => this.foodOpen.set(false)); }
@@ -153,16 +204,19 @@ export class Health implements OnInit {
     this.food.name = `${p.name}${p.brand ? ' (' + p.brand + ')' : ''} ${g} ${p.unit}`;
     this.food.protein = p.protein != null ? String(+(p.protein * g / 100).toFixed(1)) : '';
     this.food.kcal = p.kcal != null ? String(Math.round(p.kcal * g / 100)) : '';
+    this.food.carbs = p.carbs != null ? String(+(p.carbs * g / 100).toFixed(1)) : '';
+    this.food.fat = p.fat != null ? String(+(p.fat * g / 100).toFixed(1)) : '';
   }
   saveFood() {
     const n = this.food.name.trim(), p = parseNum(this.food.protein), k = parseNum(this.food.kcal) || 0;
+    const c = parseNum(this.food.carbs) || 0, f = parseNum(this.food.fat) || 0;
     if (!n || p === null) { this.toast.say('Pon nombre y proteína'); return; }
     const ei = this.editingPreset();
     if (ei >= 0) {
-      this.setPresets(this.presets().map((x, i) => (i === ei ? { n, p, k } : x)));
+      this.setPresets(this.presets().map((x, i) => (i === ei ? { n, p, k, c, f } : x)));
     } else {
-      this.addMeal({ name: n, protein: p, kcal: k, grams: parseNum(this.food.grams), productId: this.food.productId || null });
-      if (this.food.save) this.setPresets([...this.presets(), { n, p, k }]);
+      this.addMeal({ name: n, protein: p, kcal: k, carbs: c, fat: f, slot: this.food.slot, grams: parseNum(this.food.grams), productId: this.food.productId || null });
+      if (this.food.save) this.setPresets([...this.presets(), { n, p, k, c, f }]);
     }
     this.closeSheet();
   }
@@ -232,14 +286,16 @@ export class Health implements OnInit {
   });
 
   /* ---------- Metas ---------- */
-  openGoals() { this.goalForm = { protein: String(this.protGoal()), water: String(this.waterGoal()) }; this.goalsOpen.set(true); this.sheetCtl.open(this.goalsTpl(), () => this.goalsOpen.set(false)); }
+  openGoals() {
+    const g = this.goals(), st = (v?: number) => (v ? String(v) : '');
+    this.goalForm = { protein: String(this.protGoal()), water: String(this.waterGoal()), kcal: st(g.kcal), carbs: st(g.carbs), fat: st(g.fat) }; this.goalsOpen.set(true); this.sheetCtl.open(this.goalsTpl(), () => this.goalsOpen.set(false)); }
   goalHint() {
     const w = this.latestWeight();
     return w ? `Referencia general para quien entrena fuerza: 1.6–2.0 g por kg ≈ ${Math.round(w * 1.6)}–${Math.round(w * 2)} g con ${w} kg.` : 'Registra tu peso para ver una referencia según tus kg.';
   }
   saveGoals() {
-    const p = parseNum(this.goalForm.protein), w = parseNum(this.goalForm.water);
-    const g: Goals = { protein: p && p > 0 ? Math.round(p) : 0, water: w && w > 0 ? Math.round(w) : 0 };
+    const v = (s: string) => { const n = parseNum(s); return n && n > 0 ? Math.round(n) : 0; };
+    const g: Goals = { protein: v(this.goalForm.protein), water: v(this.goalForm.water), kcal: v(this.goalForm.kcal), carbs: v(this.goalForm.carbs), fat: v(this.goalForm.fat) };
     this.goals.set(g); this.saveCache();
     this.api.queue('PUT', '/api/settings/goals', { value: g });
     this.closeSheet();

@@ -232,7 +232,7 @@ api.post("/sets/clear", async (req, res) => { await q("DELETE FROM workout_sets"
 api.get("/health-data", async (req, res) => {
   const from = DATE_RE.test(req.query.from || "") ? req.query.from : "1970-01-01";
   const [meals, water, weight, settings] = await Promise.all([
-    q("SELECT id, date, name, protein, kcal, grams, product_id AS \"productId\", t FROM meals WHERE date >= $1 ORDER BY t", [from]),
+    q("SELECT id, date, name, protein, kcal, carbs, fat, slot, grams, product_id AS \"productId\", t FROM meals WHERE date >= $1 ORDER BY t", [from]),
     q("SELECT date, ml FROM water WHERE date >= $1", [from]),
     q("SELECT date, kg FROM body_weight ORDER BY date"),
     q("SELECT key, value FROM settings WHERE key NOT LIKE '\\_%'")
@@ -243,9 +243,11 @@ api.put("/meals/:id", async (req, res) => {
   const b = req.body || {};
   if (!UUID_RE.test(req.params.id) || !DATE_RE.test(b.date || "") || !strOrNull(b.name)) return bad(res, "comida inválida");
   const pid = UUID_RE.test(b.productId || "") ? b.productId : null;
-  await q(`INSERT INTO meals (id, date, name, protein, kcal, grams, product_id, t) VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8::timestamptz, now()))
-           ON CONFLICT (id) DO UPDATE SET date=$2, name=$3, protein=$4, kcal=$5, grams=$6, product_id=$7`,
-    [req.params.id, b.date, strOrNull(b.name), numOrNull(b.protein) || 0, numOrNull(b.kcal) || 0, numOrNull(b.grams), pid, b.t || null]);
+  const slot = ["desayuno", "almuerzo", "cena", "snack"].includes(b.slot) ? b.slot : null;
+  await q(`INSERT INTO meals (id, date, name, protein, kcal, grams, product_id, t, carbs, fat, slot) VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8::timestamptz, now()),$9,$10,$11)
+           ON CONFLICT (id) DO UPDATE SET date=$2, name=$3, protein=$4, kcal=$5, grams=$6, product_id=$7, carbs=$9, fat=$10, slot=$11`,
+    [req.params.id, b.date, strOrNull(b.name), numOrNull(b.protein) || 0, numOrNull(b.kcal) || 0, numOrNull(b.grams), pid, b.t || null,
+     numOrNull(b.carbs) || 0, numOrNull(b.fat) || 0, slot]);
   res.json({ ok: true });
 });
 api.delete("/meals/:id", async (req, res) => {
