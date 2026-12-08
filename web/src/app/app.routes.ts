@@ -14,6 +14,7 @@ export const routes: Routes = [
       { path: 'entrenar', loadComponent: () => import('./routine/workout').then(m => m.Workout) },
       { path: 'salud', loadComponent: () => import('./health/health').then(m => m.Health) },
       { path: 'productos', loadComponent: () => import('./products/products').then(m => m.Products) },
+      { path: 'productos/importar', loadComponent: () => import('./products/label-import').then(m => m.LabelImport) },
       { path: 'productos/:id', loadComponent: () => import('./products/product-edit').then(m => m.ProductEdit) },
       { path: 'ejercicios', loadComponent: () => import('./exercises/exercises').then(m => m.Exercises) },
       { path: 'registrar', loadComponent: () => import('./inbox/inbox').then(m => m.Inbox) },

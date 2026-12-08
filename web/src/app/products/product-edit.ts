@@ -20,6 +20,7 @@ import { SheetCtl } from '../core/sheet';
 import { Router } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { ToastService } from '../core/toast.service';
+import { LabelCard } from './label-card';
 import { Product, NUTRI_FIELDS, perKg, proteinPerSol, proteinPer100kcal, nutriScore } from './models';
 import { localDate, parseNum, shrinkImage, soles, shortDate } from '../core/util';
 
@@ -28,7 +29,7 @@ interface Pending { blob: Blob; kind: Kind; url: string }
 const KIND_LABEL: Record<string, string> = { frente: 'Frente', etiqueta: 'Etiqueta', precio: 'Precio', otro: 'Otro' };
 const emptyPrice = () => ({ store: localStorage.getItem('last_store') || '', price: '', qty: '', is_offer: false, offer_note: '', date: localDate(), valid_until: '' });
 
-@Component({ selector: 'app-product-edit', imports: [FormsModule, NgTemplateOutlet, MatButtonModule, MatCardModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatListModule, MatIconModule, MatChipsModule, MatCheckboxModule, MatAutocompleteModule, MatExpansionModule, MatProgressBarModule], templateUrl: './product-edit.html' })
+@Component({ selector: 'app-product-edit', imports: [LabelCard, FormsModule, NgTemplateOutlet, MatButtonModule, MatCardModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatListModule, MatIconModule, MatChipsModule, MatCheckboxModule, MatAutocompleteModule, MatExpansionModule, MatProgressBarModule], templateUrl: './product-edit.html' })
 export class ProductEdit implements OnInit {
   private api = inject(ApiService);
   private router = inject(Router);
@@ -218,5 +219,9 @@ export class ProductEdit implements OnInit {
     try { await this.api.del('/api/prices/' + id); await this.load(); } catch { this.toast.say('Sin conexión'); }
   }
   upd(w: 'price' | 'first', k: string, v: any) { (w === 'price' ? this.price : this.firstPrice).update(p => ({ ...p, [k]: v })); }
+  async removeLabel() {
+    if (!confirm('¿Quitar la etiqueta importada? La nutrición se conserva.')) return;
+    try { await this.api.del(`/api/products/${this.id()}/label`); await this.load(); } catch { this.toast.say('Sin conexión'); }
+  }
   back() { this.router.navigate(['/productos']); }
 }

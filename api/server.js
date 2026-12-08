@@ -434,6 +434,9 @@ api.get("/offers", async (req, res) => {
 /* ---------- Chat de registro y código de barras ---------- */
 require("./chat")(api, { q, one, pool, UPLOADS, TZ, storeId, productValues, PRODUCT_COLS, numOrNull, strOrNull, barcodeOrNull, bad, UUID_RE, DATE_RE });
 
+/* ---------- Importar etiquetas (JSON) ---------- */
+require("./labels")(api, { q, one, pool, bad, UUID_RE });
+
 /* ---------- Lista de compras ---------- */
 require("./shopping")(api, { q, one, TZ, bad, UUID_RE, strOrNull });
 
