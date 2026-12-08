@@ -1,6 +1,11 @@
+import { resolveItem, slotOf, swappedItem } from './swaps';
+import { exerciseForRoutine } from '../exercises/exercise.data';
+
 export interface Item {
   id: string; num: string; name: string; ref?: string; sets: string; rest: number; tip: string;
   bw?: boolean; simple?: boolean; noTrack?: boolean;
+  /** Solo en ejercicios cambiados: id del original en la rutina y su nombre. */
+  slot?: string; origName?: string;
 }
 export interface Block extends Partial<Item> { biserie?: boolean; label?: string; items?: Item[] }
 export interface Day { day: string; title: string; sub: string; warmup: string; cooldown: string; blocks: Block[] }
@@ -118,16 +123,30 @@ export const routineData: Day[] = [
   }
 ];
 
-export const itemsOfDay = (d: Day): Item[] => d.blocks.flatMap(b => (b.biserie ? b.items! : [b as Item]));
+/** Ejercicios del día tal como se entrenan hoy (con los cambios por ejercicios de la biblioteca aplicados). */
+export const itemsOfDay = (d: Day): Item[] => d.blocks.flatMap(b => (b.biserie ? b.items! : [b as Item])).map(resolveItem);
+/** Ejercicios originales del día, sin cambios. */
+export const baseItemsOfDay = (d: Day): Item[] => d.blocks.flatMap(b => (b.biserie ? b.items! : [b as Item]));
 export function totalSets(item: Item): number {
   if (item.noTrack) return 0;
   const m = String(item.sets).match(/^(\d+)\s*×/);
   return m ? parseInt(m[1], 10) : 1;
 }
+/**
+ * Busca un ejercicio de la rutina por id. Acepta ids de ejercicios cambiados («d1_1~Leverage_Chest_Press»),
+ * aunque ese cambio ya no esté activo, para que el historial y la progresión sigan funcionando.
+ */
 export function findItem(id: string) {
+  const slot = slotOf(id);
   for (let di = 0; di < routineData.length; di++) {
-    const it = itemsOfDay(routineData[di]).find(i => i.id === id);
-    if (it) return { item: it, day: routineData[di], dayIdx: di };
+    const orig = baseItemsOfDay(routineData[di]).find(i => i.id === slot);
+    if (!orig) continue;
+    let item = orig;
+    if (id !== slot) {
+      const cur = resolveItem(orig), ex = exerciseForRoutine(id);
+      if (cur.id === id) item = cur; else if (ex) item = swappedItem(orig, ex); else return null;
+    }
+    return { item, day: routineData[di], dayIdx: di };
   }
   return null;
 }

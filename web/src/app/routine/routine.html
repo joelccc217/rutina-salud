@@ -33,10 +33,10 @@
     @if (b.biserie) {
       <div class="biserie">
         <div class="muted">{{ b.label || 'Biserie (sin pausa entre A y B)' }}</div>
-        @for (item of b.items!; track item.id) { <ng-container *ngTemplateOutlet="card; context: { $implicit: item }" /> }
+        @for (item of b.items!; track item.id) { <ng-container *ngTemplateOutlet="card; context: { $implicit: res(item) }" /> }
       </div>
     } @else {
-      <ng-container *ngTemplateOutlet="card; context: { $implicit: b }" />
+      <ng-container *ngTemplateOutlet="card; context: { $implicit: res(b) }" />
     }
   }
 
@@ -87,7 +87,14 @@
     <mat-card-content>
       <div>{{ item.tip }}</div>
       @if (item.ref) { <div class="muted">Delavier · {{ item.ref }}</div> }
-      @if (exFor(item.id)) { <button matButton (click)="openTech(item.id)" style="margin-left:-12px"><mat-icon>photo_library</mat-icon>Ver técnica</button> }
+      @if (item.origName) { <div class="muted row"><mat-icon inline>swap_horiz</mat-icon>En lugar de {{ item.origName }}</div> }
+      @if (exFor(item.id) || canSwap(item)) {
+        <div class="row wrap" style="margin-left:-12px">
+          @if (exFor(item.id)) { <button matButton (click)="openTech(item.id)"><mat-icon>photo_library</mat-icon>Ver técnica</button> }
+          @if (canSwap(item)) { <button matButton (click)="swap(item)"><mat-icon>swap_horiz</mat-icon>Cambiar</button> }
+        </div>
+      }
+      @if (!item.origName && equivalents(item); as eq) { <div class="muted">Equivalente: {{ eq }}</div> }
       @if (lastLine(item); as ll) { <div class="muted num">{{ ll }}</div> }
       @if (total > 0) {
         <div class="set-buttons">
@@ -152,7 +159,7 @@
       <mat-label>Ejercicio</mat-label>
       <mat-select [value]="histFilter()" (selectionChange)="histFilter.set($event.value)">
         <mat-option value="">Todos los ejercicios</mat-option>
-        @for (g of histOptions; track g.label) {
+        @for (g of histOptions(); track g.label) {
           <mat-optgroup [label]="g.label">
             @for (i of g.items; track i.id) { <mat-option [value]="i.id">{{ i.num }}. {{ i.name }}</mat-option> }
           </mat-optgroup>

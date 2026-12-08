@@ -324,6 +324,22 @@ api.put("/exercise-notes/:id", async (req, res) => {
   res.json({ ok: true });
 });
 
+/* ---------- Cambios de ejercicio en la rutina ---------- */
+const SLOT_RE = /^d[1-7]_[0-9a-z]{1,4}$/, EX_RE = /^[A-Za-z0-9_-]{1,80}$/;
+api.get("/routine-swaps", async (req, res) =>
+  res.json(await q(`SELECT slot, ex_id AS "exId", sets, rest FROM routine_swaps`)));
+api.put("/routine-swaps/:slot", async (req, res) => {
+  const slot = req.params.slot, exId = strOrNull(req.body?.exId, 80);
+  if (!SLOT_RE.test(slot)) return bad(res, "ejercicio de rutina inválido");
+  if (!exId) { await q("DELETE FROM routine_swaps WHERE slot=$1", [slot]); return res.json({ ok: true }); }
+  if (!EX_RE.test(exId)) return bad(res, "ejercicio inválido");
+  const sets = strOrNull(req.body?.sets, 40), rest = numOrNull(req.body?.rest);
+  await q(`INSERT INTO routine_swaps (slot, ex_id, sets, rest) VALUES ($1,$2,$3,$4)
+           ON CONFLICT (slot) DO UPDATE SET ex_id=$2, sets=$3, rest=$4, updated_at=now()`,
+    [slot, exId, sets, rest === null ? null : Math.max(0, Math.min(600, Math.round(rest)))]);
+  res.json({ ok: true });
+});
+
 /* ---------- Tiendas ---------- */
 api.get("/stores", async (req, res) => res.json(await q("SELECT id, name FROM stores ORDER BY name")));
 async function storeId(name) {

@@ -22,8 +22,10 @@ import { ApiService } from '../core/api.service';
 import { TimerService } from '../core/timer.service';
 import { ToastService } from '../core/toast.service';
 import { RoutineStore, LogEntry, SETS_URL as URL } from './routine.store';
-import { routineData, itemsOfDay, totalSets, findItem, Item, Day } from './routine.data';
+import { routineData, itemsOfDay, baseItemsOfDay, totalSets, findItem, Item, Day } from './routine.data';
 import { exerciseForRoutine } from '../exercises/exercise.data';
+import { SwapsService, resolveItem, suggestionsFor, slotOf } from './swaps';
+import { openSwap } from './swap-dialog';
 import { openExercise } from '../exercises/open-exercise';
 import { localDate, weekKey, todayIndex, shortDate, fmtNum, hasVal, parseNum, pad, exportFile } from '../core/util';
 
@@ -49,6 +51,15 @@ export class Routine implements OnInit, OnDestroy {
   readonly days = routineData;
   readonly exFor = exerciseForRoutine;
   openTech(id: string) { const ex = exerciseForRoutine(id); if (ex) openExercise(this.dialog, ex); }
+  private swapsSvc = inject(SwapsService);
+  readonly res = (b: Item | Partial<Item>) => resolveItem(b as Item);
+  canSwap(item: Item) { return !item.simple && !item.noTrack && !!exerciseForRoutine(slotOf(item.id)); }
+  swap(item: Item) { openSwap(this.dialog, item); }
+  /** Hasta dos equivalentes directos de la biblioteca, como recomendación en la tarjeta. */
+  equivalents(item: Item) {
+    if (!this.canSwap(item)) return '';
+    return suggestionsFor(item.id).filter(s => s.kind === 'equivalente').slice(0, 2).map(s => s.ex.name).join(' · ');
+  }
   readonly store = inject(RoutineStore);
   readonly log = this.store.log;
   readonly currentDay = signal(this.initialDay());
@@ -73,6 +84,7 @@ export class Routine implements OnInit, OnDestroy {
 
   async ngOnInit() {
     document.body.classList.add('with-timer');
+    this.swapsSvc.load();
     await this.store.load();
   }
 
@@ -146,10 +158,19 @@ export class Routine implements OnInit, OnDestroy {
   removeSet(id: string, n: number) { this.store.removeSet(id, n); }
 
   /* ---------- Historial ---------- */
-  readonly histOptions = routineData.map(d => ({
-    label: `${d.day} · ${d.title}`,
-    items: itemsOfDay(d).filter(i => totalSets(i) > 0 && !i.simple),
-  }));
+  /** Ejercicios vigentes de cada día más los que se cambiaron y tienen series registradas. */
+  readonly histOptions = computed(() => {
+    const logged = [...new Set(this.log().map(e => e.exId))];
+    return routineData.map(d => {
+      const items = itemsOfDay(d).filter(i => totalSets(i) > 0 && !i.simple);
+      const ids = new Set(items.map(i => i.id)), slots = new Set(baseItemsOfDay(d).map(i => i.id));
+      for (const id of logged) {
+        if (ids.has(id) || !slots.has(slotOf(id))) continue;
+        const f = findItem(id); if (f && totalSets(f.item) > 0 && !f.item.simple) items.push(f.item);
+      }
+      return { label: `${d.day} · ${d.title}`, items };
+    });
+  });
   readonly histRows = computed(() => { const f = this.histFilter(); return this.log().filter(e => !f || e.exId === f); });
   readonly histBest = computed(() => {
     const rows = this.histRows().filter(e => hasVal(e.kg));

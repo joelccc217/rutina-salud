@@ -70,8 +70,10 @@
               @if (s.label) { <div class="wo-tag">{{ s.label }}</div> }
               <h2 class="title-l wo-name">{{ it.num ? it.num + '. ' : '' }}{{ it.name }}</h2>
               <div class="title-s">{{ it.sets }}{{ it.rest > 0 ? ' · descanso ' + it.rest + ' s' : s.total ? ' · sin pausa' : '' }}</div>
-              <div class="wo-text">{{ it.tip }}</div>
+              @if (it.origName) { <div class="muted"><mat-icon inline>swap_horiz</mat-icon> En lugar de {{ it.origName }}</div> }
+              @if (it.tip !== s.ex?.safety) { <div class="wo-text">{{ it.tip }}</div> }
               @if (s.ex?.safety) { <div class="muted wo-safety"><mat-icon inline>health_and_safety</mat-icon> {{ s.ex!.safety }}</div> }
+              @if (canSwap(it)) { <button matButton (click)="swap(it)" style="align-self:flex-start;margin-left:-12px"><mat-icon>swap_horiz</mat-icon>Cambiar ejercicio</button> }
 
             </div>
 
