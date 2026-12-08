@@ -1,3 +1,4 @@
+import { slotsUsing } from '../routine/swaps';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
@@ -36,10 +37,10 @@ const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
               <img matListItemAvatar class="ex-thumb" [src]="thumb(e)" alt="" loading="lazy">
               <span matListItemTitle>{{ e.name }}</span>
               <span matListItemLine>{{ e.group }} · {{ e.equip }}</span>
-              @if (e.routine?.length || hasVideo(e)) {
+              @if (inRoutine(e) || hasVideo(e)) {
                 <span matListItemMeta class="row">
                   @if (hasVideo(e)) { <mat-icon aria-label="Tiene video">smart_display</mat-icon> }
-                  @if (e.routine?.length) { <mat-icon class="good" aria-label="En tu rutina">event_available</mat-icon> }
+                  @if (inRoutine(e)) { <mat-icon class="good" aria-label="En tu rutina">event_available</mat-icon> }
                 </span>
               }
             </a>
@@ -77,11 +78,12 @@ export class Exercises implements OnInit {
   readonly onlyRoutine = signal(false);
   readonly list = computed(() => {
     const q = norm(this.q().trim()), g = this.group(), r = this.onlyRoutine();
-    return EXERCISES.filter(e => (!g || e.group === g) && (!r || e.routine?.length) && (!q || norm(`${e.name} ${e.equip} ${e.group}`).includes(q)));
+    return EXERCISES.filter(e => (!g || e.group === g) && (!r || this.inRoutine(e)) && (!q || norm(`${e.name} ${e.equip} ${e.group}`).includes(q)));
   });
 
   ngOnInit() { this.notes.load(); }
   thumb(e: Exercise) { return imgUrl(e, 0); }
+  inRoutine(e: Exercise) { return slotsUsing(e).length > 0; }
   hasVideo(e: Exercise) { return !!this.notes.notes()[e.id]?.videoUrl; }
   open(e: Exercise) { openExercise(this.dialog, e); }
 }

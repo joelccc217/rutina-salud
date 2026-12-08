@@ -12,6 +12,8 @@ import { RoutineStore } from './routine.store';
 import { routineData, totalSets, Item, Day } from './routine.data';
 import { exerciseForRoutine, imgUrl, Exercise } from '../exercises/exercise.data';
 import { openExercise } from '../exercises/open-exercise';
+import { SwapsService, resolveItem, slotOf } from './swaps';
+import { openSwap } from './swap-dialog';
 import { fmtNum, hasVal, parseNum, todayIndex } from '../core/util';
 
 interface Slide {
@@ -58,13 +60,13 @@ export class Workout implements OnInit, OnDestroy {
     for (const b of day.blocks) {
       if (b.biserie && b.items) {
         const [a, c] = b.items;
-        b.items.forEach((it, i) => out.push({
+        b.items.map(resolveItem).forEach((it, i) => out.push({
           kind: 'item', item: it, total: totalSets(it), ex: exerciseForRoutine(it.id),
-          partner: b.items!.length === 2 ? (i === 0 ? c.id : a.id) : undefined, first: i === 0,
+          partner: b.items!.length === 2 ? (i === 0 ? resolveItem(c).id : resolveItem(a).id) : undefined, first: i === 0,
           label: b.label || `Biserie · sin pausa entre ${a.num} y ${c?.num ?? ''}`,
         }));
       } else {
-        const it = b as Item;
+        const it = resolveItem(b as Item);
         out.push({ kind: 'item', item: it, total: totalSets(it), ex: exerciseForRoutine(it.id) });
       }
     }
@@ -95,6 +97,7 @@ export class Workout implements OnInit, OnDestroy {
 
   ngOnInit() {
     document.body.classList.add('focus-mode');
+    this.swapsSvc.load();
     this.store.load();
     this.frameTimer = setInterval(() => this.frame.update(f => 1 - f), 1400);
     this.lock();
@@ -208,6 +211,9 @@ export class Workout implements OnInit, OnDestroy {
   /* ---------- Técnica ---------- */
   img(ex: Exercise, n: 0 | 1) { return imgUrl(ex, n); }
   openTech(ex: Exercise) { openExercise(this.dialog, ex); }
+  private swapsSvc = inject(SwapsService);
+  canSwap(it: Item) { return !it.simple && !it.noTrack && !!exerciseForRoutine(slotOf(it.id)); }
+  swap(it: Item) { openSwap(this.dialog, it); }
   readonly progress = computed(() => this.store.dayProgress(this.day()));
   readonly pendingList = computed(() => this.itemSlides().filter(s => !this.isDone(s)));
 }

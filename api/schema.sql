@@ -146,6 +146,15 @@ CREATE TABLE IF NOT EXISTS exercise_notes (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Rutina: ejercicio de la biblioteca que reemplaza a uno de la rutina (slot = id del ejercicio original, p. ej. d1_1).
+CREATE TABLE IF NOT EXISTS routine_swaps (
+  slot       TEXT PRIMARY KEY,
+  ex_id      TEXT NOT NULL,
+  sets       TEXT,
+  rest       INT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- Código de barras y Nutri-Score (de Open Food Facts cuando existe).
 ALTER TABLE products ADD COLUMN IF NOT EXISTS barcode TEXT;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS nutriscore TEXT;

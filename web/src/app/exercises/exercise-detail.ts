@@ -9,7 +9,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatListModule } from '@angular/material/list';
 import { ToastService } from '../core/toast.service';
-import { routineData, itemsOfDay } from '../routine/routine.data';
+import { routineData, baseItemsOfDay } from '../routine/routine.data';
+import { slotsUsing } from '../routine/swaps';
 import { Exercise, imgUrl, youtubeId, youtubeSearch } from './exercise.data';
 import { ExerciseNotesService } from './exercise-notes.service';
 
@@ -68,7 +69,7 @@ export class ExerciseDetail {
   private sanitizer = inject(DomSanitizer);
 
   readonly search = youtubeSearch(this.ex);
-  readonly inRoutine = routineData.filter(d => itemsOfDay(d).some(i => this.ex.routine?.includes(i.id))).map(d => `${d.day} · ${d.title}`);
+  readonly inRoutine = routineData.filter(d => baseItemsOfDay(d).some(i => slotsUsing(this.ex).includes(i.id))).map(d => `${d.day} · ${d.title}`);
   url = this.store.get(this.ex.id)?.videoUrl || '';
   notes = this.store.get(this.ex.id)?.notes || '';
   private saved = signal(this.url);
