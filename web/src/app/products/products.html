@@ -35,6 +35,7 @@
       <button [matButton]="compareMode() ? 'filled' : 'outlined'" (click)="toggleCompare()">
         <mat-icon>{{ compareMode() ? 'close' : 'compare_arrows' }}</mat-icon>{{ compareMode() ? 'Cancelar' : 'Comparar' }}
       </button>
+      @if (!compareMode()) { <a matButton="outlined" routerLink="/productos/importar"><mat-icon>upload_file</mat-icon>Importar JSON</a> }
       </div>
     @if (compareMode()) { <span class="muted">Elige de 2 a 4 productos</span> }
 

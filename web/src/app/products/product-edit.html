@@ -70,6 +70,8 @@
     </mat-card-content>
   </mat-card>
 
+  @if (!isNew() && product()?.label) { <app-label-card [label]="product()!.label" (remove)="removeLabel()" /> }
+
   <mat-accordion>
     <mat-expansion-panel [expanded]="showNutri()" (opened)="showNutri.set(true)" (closed)="showNutri.set(false)">
       <mat-expansion-panel-header>

@@ -187,3 +187,9 @@ CREATE TABLE IF NOT EXISTS push_subs (
   keys       JSONB NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Etiqueta importada desde JSON (identificación, nutrición completa, ingredientes, alérgenos, claims…).
+ALTER TABLE products ADD COLUMN IF NOT EXISTS label JSONB;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS label_ref TEXT;      -- id_producto del JSON, para reimportar sin duplicar
+ALTER TABLE products ADD COLUMN IF NOT EXISTS label_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS products_label_ref ON products (label_ref);
