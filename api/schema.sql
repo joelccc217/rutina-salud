@@ -202,3 +202,18 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS label JSONB;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS label_ref TEXT;      -- id_producto del JSON, para reimportar sin duplicar
 ALTER TABLE products ADD COLUMN IF NOT EXISTS label_at TIMESTAMPTZ;
 CREATE UNIQUE INDEX IF NOT EXISTS products_label_ref ON products (label_ref);
+
+-- Passkeys (huella / rostro del celular). Una fila por dispositivo registrado.
+CREATE TABLE IF NOT EXISTS passkeys (
+  id          TEXT PRIMARY KEY,                -- credential id (base64url)
+  user_id     INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  public_key  BYTEA NOT NULL,
+  counter     BIGINT NOT NULL DEFAULT 0,
+  transports  TEXT[],
+  device_type TEXT,
+  backed_up   BOOLEAN NOT NULL DEFAULT false,
+  name        TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_used   TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS passkeys_user ON passkeys (user_id);
