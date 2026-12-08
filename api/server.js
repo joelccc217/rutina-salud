@@ -459,6 +459,9 @@ require("./shopping")(api, { q, one, TZ, bad, UUID_RE, strOrNull });
 /* ---------- Recordatorios push y resumen semanal ---------- */
 require("./push")(api, { q, one, TZ, bad });
 
+/* ---------- Ingreso con huella o rostro (passkeys) ---------- */
+require("./passkeys")(app, api, { q, one, bad, setSession, tooMany, addFail, clearFail: ip => fails.delete(ip) });
+
 app.use("/api", api);
 app.use("/api", (req, res) => res.status(404).json({ error: "no existe" }));
 

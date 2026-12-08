@@ -16,6 +16,7 @@ import { TimerService } from './core/timer.service';
 import { ApiService } from './core/api.service';
 import { AuthService } from './core/auth.service';
 import { PasswordDialog } from './account/password-dialog';
+import { PasskeysDialog } from './account/passkeys-dialog';
 
 const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Salud y alimentación'], ['/productos', 'Productos y precios'], ['/comparar', 'Comparar'], ['/ejercicios', 'Ejercicios L5-S1'], ['/registrar/chat', 'Registrar escribiendo'], ['/registrar', 'Registrar'], ['/progreso', 'Progreso']];
 
@@ -46,6 +47,7 @@ const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Sal
             <button matIconButton [matMenuTriggerFor]="account" aria-label="Cuenta"><mat-icon>account_circle</mat-icon></button>
             <mat-menu #account="matMenu">
               <div class="muted" style="padding:8px 16px">Sesión: {{ auth.username() }}</div>
+              <button mat-menu-item (click)="passkeys()"><mat-icon>fingerprint</mat-icon>Ingreso con huella</button>
               <button mat-menu-item (click)="changePassword()"><mat-icon>key</mat-icon>Cambiar contraseña</button>
               <button mat-menu-item (click)="auth.logout(true)"><mat-icon>devices</mat-icon>Cerrar sesión en todos</button>
               <button mat-menu-item (click)="auth.logout()"><mat-icon>logout</mat-icon>Cerrar sesión</button>
@@ -122,4 +124,5 @@ export class App {
     document.addEventListener('keydown', e => { if (e.key === 'Escape') this.timer.minimize(); });
   }
   changePassword() { this.dialog.open(PasswordDialog, { width: '420px' }); }
+  passkeys() { this.dialog.open(PasskeysDialog, { width: '480px' }); }
 }

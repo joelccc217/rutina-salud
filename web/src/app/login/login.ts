@@ -21,6 +21,23 @@ import { AuthService } from '../core/auth.service';
           <mat-card-title>Rutina L5-S1</mat-card-title>
           <mat-card-subtitle>Entrena, come y compara</mat-card-subtitle>
         </mat-card-header>
+        @if (offer()) {
+          <mat-card-content>
+            <p><strong>¿Entrar con tu huella la próxima vez?</strong></p>
+            <p class="muted">Usa la huella, el rostro o el bloqueo de pantalla de este celular. La contraseña sigue sirviendo.</p>
+            @if (err()) { <p class="warn">{{ err() }}</p> }
+          </mat-card-content>
+          <mat-card-actions align="end">
+            <button matButton type="button" (click)="skip()">Ahora no</button>
+            <button matButton="filled" type="button" (click)="enable()" [disabled]="busy()"><mat-icon>fingerprint</mat-icon>Activar</button>
+          </mat-card-actions>
+        } @else {
+        @if (auth.passkeySupported) {
+          <mat-card-content>
+            <button matButton="filled" type="button" class="full" (click)="biometric()" [disabled]="busy()"><mat-icon>fingerprint</mat-icon>Entrar con huella o rostro</button>
+            <p class="muted" style="text-align:center;margin:12px 0 0">o con tu contraseña</p>
+          </mat-card-content>
+        }
         <form (ngSubmit)="submit()">
           <mat-card-content>
             <mat-form-field class="full">
@@ -39,24 +56,51 @@ import { AuthService } from '../core/auth.service';
             @if (err()) { <p class="warn">{{ err() }}</p> }
           </mat-card-content>
           <mat-card-actions align="end">
-            <button matButton="filled" type="submit" [disabled]="busy()">Entrar</button>
+            <button [matButton]="auth.passkeySupported ? 'tonal' : 'filled'" type="submit" [disabled]="busy()">Entrar</button>
           </mat-card-actions>
         </form>
+        }
       </mat-card>
     </div>`,
 })
 export class Login {
-  private auth = inject(AuthService);
+  readonly auth = inject(AuthService);
   private router = inject(Router);
   username = '';
   password = '';
   readonly err = signal('');
   readonly busy = signal(false);
   readonly show = signal(false);
+  readonly offer = signal(false);
+
+  constructor() {
+    // Si en este celular ya se activó, pide la huella al abrir (en Android no necesita toque previo).
+    const loggedOut = sessionStorage.getItem('loggedOut'); sessionStorage.removeItem('loggedOut');
+    if (this.auth.passkeySupported && this.auth.passkeyHere === 'on' && !loggedOut) this.biometric(true);
+  }
+
   async submit() {
     this.err.set(''); this.busy.set(true);
-    try { await this.auth.login(this.username, this.password); this.router.navigateByUrl('/'); }
+    try {
+      await this.auth.login(this.username, this.password);
+      // Ofrece activar la huella una sola vez por dispositivo.
+      if (!this.auth.passkeyHere && await this.auth.platformAvailable()) this.offer.set(true);
+      else this.router.navigateByUrl('/');
+    }
     catch (e: any) { this.err.set(e?.status ? e.message : 'Sin conexión'); }
     finally { this.busy.set(false); }
   }
+  async biometric(auto = false) {
+    this.err.set(''); this.busy.set(true);
+    try { await this.auth.loginWithPasskey(); this.router.navigateByUrl('/'); }
+    catch (e: any) { if (!e?.cancelled && !auto) this.err.set(e?.message || 'Sin conexión'); }
+    finally { this.busy.set(false); }
+  }
+  async enable() {
+    this.err.set(''); this.busy.set(true);
+    try { await this.auth.registerPasskey(); this.router.navigateByUrl('/'); }
+    catch (e: any) { if (!e?.cancelled) this.err.set(e?.message || 'Sin conexión'); else this.skip(); }
+    finally { this.busy.set(false); }
+  }
+  skip() { this.auth.passkeyHere = 'no'; this.router.navigateByUrl('/'); }
 }

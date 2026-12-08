@@ -60,6 +60,7 @@ En el HTML viejo: *Historial → Respaldo* (descarga un JSON). En la app: *Rutin
 - Usuario y contraseña (guardada con hash scrypt). Sesión de 90 días en cookie `HttpOnly`.
 - 5 intentos fallidos bloquean el acceso 15 minutos.
 - Menú de cuenta: cambiar contraseña (cierra las sesiones en otros dispositivos), cerrar sesión en todos.
+- **Ingreso con huella o rostro (passkeys):** entra una vez con contraseña y la app ofrece activarlo en ese celular (también en ícono de cuenta → *Ingreso con huella*, donde ves y quitas dispositivos). Requiere HTTPS. El dominio se toma del pedido; si cambias de dominio o algo falla detrás del proxy, fija `WEBAUTHN_RP_ID=salud-app.3ppxcv.easypanel.host` y `WEBAUTHN_ORIGIN=https://salud-app.3ppxcv.easypanel.host`. Al cambiar de dominio hay que volver a registrar los dispositivos.
 - **¿Olvidaste la contraseña?** En Easypanel → Entorno pon `APP_PASSWORD=<nueva>` y `RESET_PASSWORD=1`, implementa, entra, y luego borra `RESET_PASSWORD`.
 
 ### Pasos y actividad automáticos (Android)
