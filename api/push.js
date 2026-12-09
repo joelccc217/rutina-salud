@@ -27,15 +27,16 @@ module.exports = function register(api, h) {
   const key = () => (ready ||= setup());
   const config = async () => ({ ...DEFAULTS, ...((await one("SELECT value FROM settings WHERE key='reminders'"))?.value || {}) });
 
-  async function sendAll(title, body, url = "/") {
+  async function sendAll(title, body, url = "/", opts = {}) {
     const subs = await q("SELECT endpoint, keys FROM push_subs");
     const payload = JSON.stringify({ notification: {
-      title, body, icon: "/icon-192.png", badge: "/icon-192.png", tag: title, renotify: true,
+      title, body, icon: "/icon-192.png", badge: "/icon-192.png", tag: opts.tag || title, renotify: true,
+      ...(opts.vibrate ? { vibrate: opts.vibrate, requireInteraction: true } : {}),
       data: { onActionClick: { default: { operation: "navigateLastFocusedOrOpen", url } } },
     } });
     let sent = 0;
     for (const s of subs) {
-      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, payload, { TTL: 3600 }); sent++; }
+      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, payload, { TTL: opts.ttl || 3600, urgency: opts.urgency || "normal" }); sent++; }
       catch (e) {
         if (e.statusCode === 404 || e.statusCode === 410) await q("DELETE FROM push_subs WHERE endpoint=$1", [s.endpoint]);
         else console.warn("Push:", e.statusCode || "", e.message);
@@ -59,6 +60,23 @@ module.exports = function register(api, h) {
     res.json({ ok: true });
   });
   api.post("/push/test", async (req, res) => { await key(); res.json({ sent: await sendAll("Notificaciones activas", "Así se verán tus recordatorios.", "/salud") }); });
+  // Fin del descanso con la app en segundo plano o la pantalla apagada: la app avisa al ocultarse y cancela al volver.
+  let restTimer = null;
+  api.post("/push/rest", async (req, res) => {
+    clearTimeout(restTimer); restTimer = null;
+    const at = +req.body?.at, wait = at - Date.now();
+    if (!(wait > -5e3 && wait < 15 * 60e3)) return res.json({ ok: false });
+    await key();
+    const title = String(req.body?.title || "¡Descanso terminado!").slice(0, 80);
+    const body = String(req.body?.body || "A la siguiente serie").slice(0, 160);
+    const url = /^\/[\w\-/~]*$/.test(req.body?.url || "") ? req.body.url : "/rutina";
+    restTimer = setTimeout(() => {
+      restTimer = null;
+      sendAll(title, body, url, { tag: "descanso", vibrate: [300, 120, 300, 120, 500], ttl: 120, urgency: "high" }).catch(e => console.warn("Push descanso:", e.message));
+    }, Math.max(0, wait));
+    res.json({ ok: true });
+  });
+  api.post("/push/rest/cancel", (req, res) => { clearTimeout(restTimer); restTimer = null; res.json({ ok: true }); });
   api.get("/reminders", async (req, res) => res.json(await config()));
   api.get("/weekly", async (req, res) => res.json(await weekly()));
 

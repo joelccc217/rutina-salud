@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS workout_sets (
   reps       INT,
   t          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Esfuerzo percibido (RPE 6-10) anotado durante el descanso.
+ALTER TABLE workout_sets ADD COLUMN IF NOT EXISTS rpe NUMERIC;
 CREATE INDEX IF NOT EXISTS workout_sets_ex_date ON workout_sets (ex_id, date);
 CREATE INDEX IF NOT EXISTS workout_sets_date ON workout_sets (date);
 

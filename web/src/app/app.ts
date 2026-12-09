@@ -10,19 +10,19 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDialog } from '@angular/material/dialog';
 import { TimerService } from './core/timer.service';
 import { ApiService } from './core/api.service';
 import { AuthService } from './core/auth.service';
 import { PasswordDialog } from './account/password-dialog';
 import { PasskeysDialog } from './account/passkeys-dialog';
+import { RestOverlay } from './routine/rest-overlay';
 
 const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Salud y alimentación'], ['/productos', 'Productos y precios'], ['/comparar', 'Comparar'], ['/ejercicios', 'Ejercicios L5-S1'], ['/registrar/chat', 'Registrar escribiendo'], ['/registrar', 'Registrar'], ['/progreso', 'Progreso']];
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatSidenavModule, MatListModule, MatToolbarModule, MatTabsModule, MatIconModule, MatButtonModule, MatMenuModule, MatProgressSpinnerModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatSidenavModule, MatListModule, MatToolbarModule, MatTabsModule, MatIconModule, MatButtonModule, MatMenuModule, RestOverlay],
   template: `
     <mat-sidenav-container class="shell" autosize>
       <mat-sidenav class="side-nav" mode="side" [opened]="showNav() && desktop()" [disableClose]="true">
@@ -70,32 +70,7 @@ const TITLES: [string, string][] = [['/rutina', 'Rutina L5-S1'], ['/salud', 'Sal
       <mat-tab-nav-panel #panel></mat-tab-nav-panel>
     }
 
-    @if (timer.open()) {
-      <div class="rest-overlay" role="dialog" aria-live="polite" aria-label="Descanso">
-        <div class="row full" style="max-width:420px">
-          <span class="title-m muted">{{ timer.finished() ? 'Descanso terminado' : 'Descanso' }}</span>
-          <span class="spacer"></span>
-          <button matButton="outlined" (click)="timer.minimize()"><mat-icon>expand_more</mat-icon>Minimizar</button>
-        </div>
-        <div class="rest-ring">
-          <mat-progress-spinner mode="determinate" [diameter]="ringSize" [strokeWidth]="8"
-            [value]="timer.finished() ? 100 : timer.fraction() * 100" [color]="timer.phase() === 'warn' ? 'warn' : 'primary'" />
-          <div class="center">
-            <div class="time" [class.warn]="timer.phase() === 'warn'" [class.good]="timer.finished()">{{ timer.text() }}</div>
-            <div class="muted">{{ timer.finished() ? 'a la siguiente serie' : 'restantes' }}</div>
-          </div>
-        </div>
-        <div class="title-l">{{ timer.label() || 'Descanso libre' }}</div>
-        <div class="muted">{{ timer.sub() || 'Respira · core activo' }}</div>
-        <div class="rest-actions">
-          <button matButton="outlined" (click)="timer.adjust(-15)">−15 s</button>
-          <button matButton="outlined" (click)="timer.adjust(15)">+15 s</button>
-        </div>
-        <div class="rest-actions">
-          <button matButton="filled" style="height:56px" (click)="timer.stop()">{{ timer.finished() ? 'Continuar' : 'Saltar descanso' }}</button>
-        </div>
-      </div>
-    }
+    <app-rest-overlay />
   `,
 })
 export class App {
@@ -109,7 +84,6 @@ export class App {
   readonly isCompare = signal(false);
   /** Pantalla grande (≥ 960 px): menú lateral y vistas en columnas. */
   readonly desktop = toSignal(inject(BreakpointObserver).observe('(min-width: 960px)').pipe(map(r => r.matches)), { initialValue: window.innerWidth >= 960 });
-  readonly ringSize = Math.min(window.innerWidth * 0.75, window.innerHeight * 0.42, 380);
 
   constructor() {
     effect(() => document.body.classList.toggle('desktop', this.desktop()));
