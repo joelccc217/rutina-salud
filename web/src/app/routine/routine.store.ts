@@ -3,12 +3,21 @@ import { ApiService } from '../core/api.service';
 import { TimerService } from '../core/timer.service';
 import { ToastService } from '../core/toast.service';
 import { itemsOfDay, totalSets, findItem, Day } from './routine.data';
+import { resolveItem } from './swaps';
 import { localDate, weekKey, fmtNum, hasVal, pad } from '../core/util';
 
 export interface LogEntry {
   k: string; t: string; date: string; time: string; day: string; exId: string; ex: string; set: number;
-  kg: number | null; reps: number | null;
+  kg: number | null; reps: number | null; rpe?: number | null;
 }
+
+/** Lo que muestra la pantalla de descanso: la serie recién hecha, la que sigue y el avance del día. */
+export interface RestCtx {
+  run: number; id: string; n: number; total: number;
+  next: { id: string; n: number; total: number } | null;
+  exNo: number; exCount: number; dayIdx: number;
+}
+export interface Draft { kg: string; reps: number | null }
 
 export const SETS_URL = '/api/sets';
 
@@ -33,6 +42,10 @@ export class RoutineStore {
 
   readonly log = signal<LogEntry[]>(this.api.cached<LogEntry[]>(SETS_URL) || []);
   readonly week = weekKey();
+  /** Valores en edición de la próxima serie de cada ejercicio (los comparten el modo entrenamiento y el descanso). */
+  readonly draft = signal<Record<string, Draft>>({});
+  readonly rest = signal<RestCtx | null>(null);
+  private putTimers = new Map<string, any>();
   /** Series de la semana actual: { exId: [entrada | null, ...] } */
   readonly setData = computed(() => {
     const out: Record<string, (LogEntry | null)[]> = {};
@@ -140,13 +153,56 @@ export class RoutineStore {
     };
   }
 
+  /** Prepara (o rehace con force) los valores sugeridos de la serie n. */
+  ensureDraft(id: string, n: number, force = false) {
+    if (this.draft()[id] && !force) return;
+    const sg = this.suggest(id, n);
+    const range = repRangeOf(findItem(id)?.item.sets || '');
+    this.draft.update(d => ({ ...d, [id]: { kg: hasVal(sg.kg) ? String(sg.kg) : '', reps: hasVal(sg.reps) ? sg.reps : range ? range[0] : null } }));
+  }
+  setDraft(id: string, patch: Partial<Draft>) {
+    this.draft.update(d => ({ ...d, [id]: { ...(d[id] || { kg: '', reps: null }), ...patch } }));
+  }
+
+  /** Corrige una serie ya guardada (peso, reps o RPE) sin avisos; sube el cambio al servidor tras una pausa. */
+  updateSet(id: string, n: number, patch: Partial<Pick<LogEntry, 'kg' | 'reps' | 'rpe'>>) {
+    const e = this.entry(id, n); if (!e) return;
+    const next = { ...e, ...patch };
+    this.commit(this.log().map(x => (x.k === e.k ? next : x)));
+    clearTimeout(this.putTimers.get(e.k));
+    this.putTimers.set(e.k, setTimeout(() => { this.putTimers.delete(e.k); const cur = this.log().find(x => x.k === e.k); if (cur) this.api.queue('PUT', SETS_URL, cur); }, 800));
+  }
+
+  /** Qué toca después de la serie n: en biserie alterna A/B; si no, la siguiente serie o el siguiente ejercicio pendiente. */
+  private nextAfter(day: Day, id: string): RestCtx['next'] {
+    const pend = (it: { id: string }, tot: number) => (tot > 0 ? this.nextSet(it.id, tot) : 0);
+    const blk = day.blocks.find(b => b.biserie && b.items!.some(x => resolveItem(x).id === id));
+    if (blk) {
+      let best: RestCtx['next'] = null;
+      for (const it of blk.items!.map(resolveItem)) {
+        const tot = totalSets(it), k = pend(it, tot);
+        if (k && (!best || k < best.n)) best = { id: it.id, n: k, total: tot };
+      }
+      if (best) return best;
+    } else {
+      const f = findItem(id); const tot = f ? totalSets(f.item) : 0; const k = pend({ id }, tot);
+      if (k) return { id, n: k, total: tot };
+    }
+    const items = itemsOfDay(day), i = items.findIndex(x => x.id === id);
+    for (const it of [...items.slice(i + 1), ...items.slice(0, Math.max(0, i))]) {
+      const tot = totalSets(it), k = pend(it, tot);
+      if (k) return { id: it.id, n: k, total: tot };
+    }
+    return null;
+  }
+
   saveSet(id: string, n: number, data: { kg: number | null; reps: number | null }, startRest: boolean) {
     const f = findItem(id)!; const item = f.item;
     const now = new Date();
     const k = `${this.week}|${id}|${n}`;
     const entry: LogEntry = {
       k, t: now.toISOString(), date: localDate(now), time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
-      day: `${f.day.day} ${f.day.title}`, exId: id, ex: item.name, set: n, kg: data.kg, reps: data.reps,
+      day: `${f.day.day} ${f.day.title}`, exId: id, ex: item.name, set: n, kg: data.kg, reps: data.reps, rpe: this.entry(id, n)?.rpe ?? null,
     };
     const before = this.records(id, k);
     const hadHistory = this.log().some(e => e.exId === id && e.k !== k && e.date < entry.date);
@@ -159,7 +215,13 @@ export class RoutineStore {
     else if (pr) this.toast.say(pr);
     if (startRest && item.rest > 0) {
       const tot = totalSets(item);
-      this.timer.start(item.rest, `${item.num}. ${item.name}`, n < tot ? `Siguiente: serie ${n + 1} de ${tot}` : 'Ejercicio completo ✓ · pasa al siguiente');
+      const next = this.nextAfter(f.day, id);
+      const nf = next && findItem(next.id);
+      const sub = !next ? 'Día completo ✓' : next.id === id ? `Siguiente: serie ${next.n} de ${next.total}` : `Siguiente: ${nf?.item.num}. ${nf?.item.name} · serie ${next.n}`;
+      if (next) this.ensureDraft(next.id, next.n, next.id === id);
+      const items = itemsOfDay(f.day).filter(x => totalSets(x) > 0);
+      this.timer.start(item.rest, `${item.num}. ${item.name}`, sub);
+      this.rest.set({ run: this.timer.run(), id, n, total: tot, next, exNo: items.findIndex(x => x.id === id) + 1, exCount: items.length, dayIdx: f.dayIdx });
     } else if (navigator.vibrate) navigator.vibrate(30);
   }
   removeSet(id: string, n: number) {

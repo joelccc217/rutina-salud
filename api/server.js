@@ -196,7 +196,7 @@ const api = express.Router();
 api.use(requireAuth);
 
 /* ---------- Rutina ---------- */
-const setOut = r => ({ k: r.k, t: r.t, date: r.date, time: r.time, day: r.day, exId: r.ex_id, ex: r.ex, set: r.set_no, kg: r.kg, reps: r.reps });
+const setOut = r => ({ k: r.k, t: r.t, date: r.date, time: r.time, day: r.day, exId: r.ex_id, ex: r.ex, set: r.set_no, kg: r.kg, reps: r.reps, rpe: r.rpe === null || r.rpe === undefined ? null : +r.rpe });
 
 api.get("/sets", async (req, res) => {
   res.json((await q("SELECT * FROM workout_sets ORDER BY t")).map(setOut));
@@ -205,10 +205,12 @@ api.get("/sets", async (req, res) => {
 async function upsertSet(e) {
   const [week, exId, n] = String(e.k || "").split("|");
   if (!DATE_RE.test(week) || !exId || !(+n > 0) || !DATE_RE.test(e.date || "")) return false;
-  await q(`INSERT INTO workout_sets (k, week_start, date, time, day, ex_id, ex, set_no, kg, reps, t)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11::timestamptz, now()))
-           ON CONFLICT (k) DO UPDATE SET date=$3, time=$4, day=$5, ex=$7, kg=$9, reps=$10, t=COALESCE($11::timestamptz, now())`,
-    [e.k, week, e.date, strOrNull(e.time, 10), strOrNull(e.day), exId, strOrNull(e.ex), +n, numOrNull(e.kg), numOrNull(e.reps) === null ? null : Math.round(e.reps), e.t || null]);
+  const rpe = numOrNull(e.rpe);
+  await q(`INSERT INTO workout_sets (k, week_start, date, time, day, ex_id, ex, set_no, kg, reps, t, rpe)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11::timestamptz, now()),$12)
+           ON CONFLICT (k) DO UPDATE SET date=$3, time=$4, day=$5, ex=$7, kg=$9, reps=$10, t=COALESCE($11::timestamptz, now()), rpe=$12`,
+    [e.k, week, e.date, strOrNull(e.time, 10), strOrNull(e.day), exId, strOrNull(e.ex), +n, numOrNull(e.kg), numOrNull(e.reps) === null ? null : Math.round(e.reps), e.t || null,
+     rpe === null ? null : Math.max(1, Math.min(10, rpe))]);
   return true;
 }
 api.put("/sets", async (req, res) => { if (!(await upsertSet(req.body || {}))) return bad(res, "serie inválida"); res.json({ ok: true }); });

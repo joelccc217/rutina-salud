@@ -79,7 +79,7 @@ export class Workout implements OnInit, OnDestroy {
   readonly current = computed(() => this.slides()[this.index()]);
   /** Serie seleccionada y valores en edición por ejercicio. */
   readonly sel = signal<Record<string, number>>({});
-  readonly draft = signal<Record<string, { kg: string; reps: number | null }>>({});
+  readonly draft = this.store.draft;
   readonly kgStep = signal(parseFloat(localStorage.getItem(STEP_KEY) || '') || 2.5);
   readonly frame = signal(0);
 
@@ -88,6 +88,7 @@ export class Workout implements OnInit, OnDestroy {
   private scrollRaf = 0;
 
   constructor() {
+    this.draft.set({});
     // Al cambiar de ejercicio, prepara la serie siguiente con los valores sugeridos.
     effect(() => {
       const s = this.current();
@@ -144,24 +145,19 @@ export class Workout implements OnInit, OnDestroy {
   fmt(e: { kg: number | null; reps: number | null }) { return this.store.fmtSet(e); }
 
   private ensureDraft(s: Slide, force = false) {
-    const id = s.item!.id;
-    if (this.draft()[id] && !force) return;
-    const n = this.setNo(s);
-    const sg = this.store.suggest(id, n);
-    const range = repRange(s.item!.sets);
-    this.draft.update(d => ({ ...d, [id]: { kg: hasVal(sg.kg) ? String(sg.kg) : '', reps: hasVal(sg.reps) ? sg.reps : range ? range[0] : null } }));
+    this.store.ensureDraft(s.item!.id, this.setNo(s), force);
   }
   pickSet(s: Slide, n: number) {
     this.sel.update(m => ({ ...m, [s.item!.id]: n }));
     this.ensureDraft(s, true);
   }
   d_(s: Slide) { return this.draft()[s.item!.id] || { kg: '', reps: null }; }
-  setKg(s: Slide, v: string) { const id = s.item!.id; this.draft.update(d => ({ ...d, [id]: { ...this.d_(s), kg: v } })); }
+  setKg(s: Slide, v: string) { this.store.setDraft(s.item!.id, { kg: v }); }
   stepKg(s: Slide, dir: 1 | -1) {
     const v = parseNum(this.d_(s).kg) ?? 0;
     this.setKg(s, fmtNum(Math.max(0, v + dir * this.kgStep())));
   }
-  setReps(s: Slide, r: number) { const id = s.item!.id; this.draft.update(d => ({ ...d, [id]: { ...this.d_(s), reps: r } })); }
+  setReps(s: Slide, r: number) { this.store.setDraft(s.item!.id, { reps: r }); }
   setStep(v: number) { this.kgStep.set(v); localStorage.setItem(STEP_KEY, String(v)); }
   repChoices(s: Slide) {
     const r = repRange(s.item!.sets);

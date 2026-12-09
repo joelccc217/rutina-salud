@@ -30,11 +30,23 @@ nav.bottom-nav.mat-mdc-tab-nav-bar { position: fixed; left: 0; right: 0; bottom:
 .set-buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 .set-buttons button { min-width: 48px; }
 .card-done { opacity: .6; }
-.rest-overlay { position: fixed; inset: 0; z-index: 1000; background: var(--mat-sys-surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
-.rest-ring { position: relative; }
-.rest-ring .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.rest-ring .time { font: var(--mat-sys-display-large); font-variant-numeric: tabular-nums; }
-.rest-actions { display: flex; gap: 8px; width: 100%; max-width: 420px; }
+.rest-overlay { position: fixed; inset: 0; z-index: 1000; background: var(--mat-sys-surface); display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); text-align: center; overflow-y: auto; }
+.rest-overlay > * { flex-shrink: 0; }
+.rest-top, .rest-session, .rest-card, .rest-bar { width: 100%; max-width: 460px; box-sizing: border-box; }
+.rest-top { display: flex; align-items: center; }
+.rest-session { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.rest-clock { width: 100%; max-width: 460px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.rest-bar { --mat-progress-bar-active-indicator-height: 10px; --mat-progress-bar-track-height: 10px; border-radius: 5px; }
+.rest-clock .time { font-family: var(--mat-sys-display-large-font); font-weight: 500; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.rest-card { padding: 12px 16px; text-align: left; gap: 8px; }
+.rest-card-head { display: flex; align-items: center; gap: 8px; font: var(--mat-sys-title-small); }
+.rest-card-head mat-icon { color: var(--mat-sys-primary); }
+.rest-adj { display: flex; gap: 8px; }
+.rest-num { flex: 1; display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--mat-sys-outline-variant); border-radius: 28px; }
+.rest-num .num { font: var(--mat-sys-title-medium); }
+.rest-rpe { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rest-hint { font: var(--mat-sys-body-small); }
+.rest-actions { display: flex; gap: 8px; width: 100%; max-width: 460px; }
 .rest-actions > * { flex: 1; }
 
 /* Salud */
